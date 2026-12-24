@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f5f3f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="カルテ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<title>アートメイク カルテ</title>
+<style>
+:root{--bg:#f5f3f5;--card:#fff;--ink:#2a2430;--sub:#6a6272;--line:#dcd6df;--main:#7d3350;--soft:#f6e9ee;--warn:#8a4b00;--warnbg:#fff1dc;--ok:#22643f;--okbg:#e4f3ea;--bad:#b3261e}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+h1{font-size:20px;line-height:1.4}h2{font-size:18px;line-height:1.5}h3{font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:manipulation}
+button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+button.danger{color:var(--bad)}
+button.plain{border-color:transparent;background:transparent;color:var(--main);padding:8px 10px}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #c98aa3;outline-offset:2px}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9b0be;border-radius:8px;background:#fff}
+textarea{min-height:90px;resize:vertical}
+input[type=checkbox]{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--main)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+.top>div{max-width:860px;margin:auto;display:flex;align-items:center;gap:8px;min-height:46px}
+.top h1{flex:1;min-width:0;overflow-wrap:anywhere}
+.saved{font-size:13px;color:var(--sub);white-space:nowrap}
+main{max-width:860px;margin:auto;padding:16px 16px calc(60px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grow{flex:1;min-width:0}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
+.g3{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.f{display:grid;gap:4px;align-content:start;min-width:0}
+.f>span{font-weight:600;font-size:15px}
+.req{color:var(--bad);font-size:13px;margin-left:6px}
+.sub{color:var(--sub);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+.tag{display:inline-block;padding:1px 10px;border-radius:6px;font-size:14px;background:var(--soft);color:var(--main)}
+.tag.w{background:var(--warnbg);color:var(--warn)}.tag.o{background:var(--okbg);color:var(--ok)}
+.warnbox{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:12px 14px}
+.warnbox ul{margin:4px 0 0;padding-left:1.3em}
+.client{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:12px 16px;border-radius:12px}
+.client b{font-size:17px}
+.q{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.q:first-of-type{border-top:0;padding-top:0}
+.err{outline:2px solid var(--bad);outline-offset:6px;border-radius:6px}
+.errmsg{color:var(--bad);font-weight:600}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
+.pad{border:1px solid #b9b0be;border-radius:8px;background:#fff;display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.pad.ro{touch-action:auto;cursor:default}
+.dot{width:46px;min-height:46px;padding:0;border-radius:50%;display:grid;place-items:center}
+.dot i{width:26px;height:26px;border-radius:50%}
+.dot[aria-pressed=true]{border:3px solid var(--ink)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent;white-space:nowrap;padding:8px 14px}
+.tabs button[aria-selected=true]{border-color:var(--main);color:var(--main);font-weight:700}
+dl{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr);gap:6px 14px;margin:0}
+dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.photos figure{margin:0;display:grid;gap:4px}.photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#eee}
+.pig{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;align-items:end}
+.lock{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.lock .card{width:min(440px,100%);padding:26px}
+.doc ol,.doc ul{margin:0;padding-left:1.5em;display:grid;gap:8px}
+.big{font-size:17px}
+dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 32px));color:var(--ink)}
+dialog::backdrop{background:#2a243099}
+dialog form{display:grid;gap:14px}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;z-index:20;max-width:90vw}
+#toast.bad{background:var(--bad)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+label.file{display:inline-flex;align-items:center;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+label.file:focus-within{outline:3px solid #c98aa3}
+#print{display:none}
+@media print{
+ @page{size:A4;margin:14mm}
+ body{background:#fff;font-size:10.5pt;line-height:1.55}
+ #app,#toast,dialog{display:none!important}
+ #print{display:block}
+ #print section{margin-bottom:7mm}
+ #print h1{font-size:16pt;margin-bottom:4mm}#print h2{font-size:12.5pt;border-bottom:1px solid #777;margin-bottom:3mm;break-after:avoid}
+ #print h3{break-after:avoid;margin-top:3mm}
+ #print .pad{width:90mm;break-inside:avoid}#print .pad.sig{width:70mm}
+ #print li{break-inside:avoid}
+ #print .pb{break-before:page}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="print"></div>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+/* ===== 文章と選択肢（同意書とアフターケアは「設定」画面からも直せます） ===== */
+const AREAS={brow:'眉',eye:'アイライン',lip:'リップ'};
+const TECH={brow:['毛並み（ストローク）','パウダー','毛並み＋パウダー'],eye:['まつげの間を埋める','ライン（細め）','ライン（太め）','目尻をのばす'],lip:['フルリップ','グラデーション','輪郭のみ']};
+const QS=[
+ ['preg','妊娠中・妊娠の可能性がある、または授乳中ですか'],
+ ['ill','現在、治療中の病気や通院中のものはありますか'],
+ ['heart','心臓の病気、高血圧、脳の病気と言われたことはありますか'],
+ ['dm','糖尿病と言われたことはありますか'],
+ ['inf','肝炎など、血液を介してうつる感染症はありますか'],
+ ['bleed','血が止まりにくい、または血をさらさらにする薬を飲んでいますか'],
+ ['med','そのほか、服用中の薬やサプリメントはありますか'],
+ ['imm','ステロイド、免疫をおさえる薬、ニキビ治療の飲み薬（イソトレチノイン）を使っていますか'],
+ ['anes','麻酔（歯科を含む）で気分が悪くなったことやアレルギーはありますか'],
+ ['metal','金属アレルギーはありますか'],
+ ['alle','薬・食べ物・化粧品・ゴム製品などのアレルギーはありますか'],
+ ['kel','傷あとが盛り上がりやすい（ケロイド体質）ですか'],
+ ['skin','施術する部分に、アトピー・湿疹・ニキビ・傷・日焼けはありますか'],
+ ['faint','注射や採血で気を失ったこと、またはてんかんの経験はありますか'],
+ ['past','これまでにアートメイクやタトゥーを入れたことはありますか'],
+ ['beauty','1か月以内に、注射（ヒアルロン酸・ボトックス等）・レーザー・ピーリングを受けましたか'],
+ ['mri','MRI検査を受ける予定はありますか']
+];
+const QA={
+ brow:[['b1','2週間以内に、眉のワックス脱毛・眉ティント・毛抜きをしましたか']],
+ eye:[['e1','コンタクトレンズを使っていますか'],['e2','まつげエクステ・まつげパーマをしていますか'],['e3','目の病気や手術（レーシック・白内障・緑内障・二重など）の経験はありますか'],['e4','ドライアイ、または目が充血しやすいですか']],
+ lip:[['l1','唇や口のまわりにヘルペス（小さな水ぶくれ）が出たことはありますか'],['l2','唇にヒアルロン酸などを入れたことはありますか'],['l3','今、唇に荒れ・皮むけ・口内炎はありますか']]
+};
+const ALLQ=[...QS,...Object.values(QA).flat()];
+const DEF={
+ clinic:'',tel:'',staff:'',doctors:'',lockMin:10,lastBackup:0,
+ consent:{
+  common:`アートメイクは、針で皮膚に色素を入れる施術です。時間とともに薄くなりますが、完全に消えるとは限りません。
+色の濃さ・色の持ち・仕上がりには個人差があります。1回で完成せず、複数回の施術が必要になることがあります。
+施術中や施術後に、痛み・赤み・腫れ・内出血・かゆみ・かさぶたが出ることがあります。
+まれに、感染症、色素や麻酔のアレルギー、ケロイド、しこりなどが起こることがあります。
+骨格や筋肉の動きにより、わずかな左右差が残ることがあります。色のにじみや変色が起こることもあります。
+色を消したい場合はレーザーなどの別の治療が必要になり、完全には消えないことや、傷あとが残ることがあります。
+MRI検査を受けるときは、アートメイクをしていることを必ず検査先に伝えます。
+施術後の過ごし方について説明を受け、守ります。異常があるときは、すぐに連絡します。
+体調や持病、服用中の薬について、問診票に正しく記入しました。
+料金、キャンセル、修正の決まりについて説明を受けました。`,
+  brow:`眉：かさぶたと一緒に色がはがれ、一時的に薄く見えることがあります。`,
+  eye:`アイライン：まぶたの腫れ、目の充血、目の表面の傷、まつげが抜けることがあります。`,
+  lip:`リップ：強い腫れや皮むけのほか、口唇ヘルペスが出る（再発する）ことがあります。`},
+ after:{
+  common:`施術した部分をこすったり、触ったりしないでください。
+かさぶたは無理にはがさず、自然に取れるのを待ってください。
+当日は、飲酒・激しい運動・長風呂・サウナを避けてください。
+お渡しした軟膏などは、説明のとおりに塗ってください。
+落ち着くまでは、プール・海・日焼け・施術した部分へのメイクを避けてください。
+施術した部分へのレーザーやピーリングは、受ける前にご相談ください。
+施術直後は色が濃く見えます。落ち着くまでしばらくかかります。
+強い痛み・腫れ・膿・発熱・広がる赤みがあるときは、すぐにご連絡ください。`,
+  brow:`洗顔のときは、眉をこすらないようにしてください。`,
+  eye:`コンタクトレンズ、アイメイク、まつげエクステの再開時期は、スタッフの案内に従ってください。
+目の痛み、見えにくさ、強い充血があるときは、すぐにご連絡ください。`,
+  lip:`辛いもの、熱いもの、塩分の強いものは、落ち着くまで避けてください。
+唇に水ぶくれが出たときは、すぐにご連絡ください。`}
+};
+/* ===== 小さな道具 ===== */
+const $=s=>document.querySelector(s),app=$('#app');
+const uid=()=>crypto.randomUUID();
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
+const jd=s=>s?s.slice(0,10).split('-').map(Number).join('/'):'未入力';
+const lines=t=>(t||'').split('\n').map(s=>s.trim()).filter(Boolean);
+const areaNames=a=>(a||[]).map(x=>AREAS[x]).join('・')||'部位 未選択';
+function h(t,a,...k){const e=document.createElement(t);
+ for(const[n,v]of Object.entries(a||{})){if(v==null||v===false)continue;
+  if(n.startsWith('on'))e.addEventListener(n.slice(2),v);else if(n==='value')e.value=v;else if(n==='checked')e.checked=v;else e.setAttribute(n,v===true?'':v)}
+ e.append(...k.flat(9).filter(x=>x!=null&&x!==false));return e}
+let toastT;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,bad?9000:2600)}
+function dlg(title,body,ok='OK',cancel='やめる',danger){return new Promise(r=>{
+ const d=h('dialog',{'aria-label':title},h('form',{method:'dialog'},h('h2',{},title),body,h('div',{class:'row'},cancel&&h('button',{type:'button',onclick:()=>d.close('')},cancel),h('button',{class:danger?'danger':'main',value:'ok'},ok))));
+ d.addEventListener('close',()=>{d.remove();r(d.returnValue==='ok')});document.body.append(d);d.showModal()})}
+const pw=(label,auto='current-password')=>{const i=h('input',{type:'password',autocomplete:auto});return{i,el:h('label',{class:'f'},h('span',{},label),i)}};
+/* ===== 暗号化と保存（この端末の中だけ。外へは送りません） ===== */
+let db,key=null,clients=new Map(),S=null;
+const te=new TextEncoder(),td=new TextDecoder();
+const openDB=()=>new Promise((r,j)=>{const q=indexedDB.open('artmake-karte-v1',1);
+ q.onupgradeneeded=()=>['meta','records','photos'].forEach(n=>q.result.createObjectStore(n,{keyPath:'id'}));q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+const rq=q=>new Promise((r,j)=>{q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+const get=(s,id)=>rq(db.transaction(s).objectStore(s).get(id));
+const all=s=>rq(db.transaction(s).objectStore(s).getAll());
+const write=(stores,fn)=>new Promise((r,j)=>{const t=db.transaction(stores,'readwrite');t.oncomplete=()=>r();t.onerror=t.onabort=()=>j(t.error);fn(t)});
+async function derive(pass,salt){const b=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encB(k,buf){const iv=crypto.getRandomValues(new Uint8Array(12));return{iv,ct:await crypto.subtle.encrypt({name:'AES-GCM',iv},k,buf)}}
+const decB=(k,o)=>crypto.subtle.decrypt({name:'AES-GCM',iv:o.iv},k,o.ct);
+const encO=(k,o)=>encB(k,te.encode(JSON.stringify(o)));
+const decO=async(k,o)=>JSON.parse(td.decode(await decB(k,o)));
+const imp=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function makeMeta(pass,raw){const salt=crypto.getRandomValues(new Uint8Array(16));return{id:'key',salt,...await encB(await derive(pass,salt),raw)}}
+const rawKey=async(pass,m)=>decB(await derive(pass,m.salt),m);
+const dirty=new Set();let saveT,chain=Promise.resolve();
+function mark(id){dirty.add(id);const s=$('.saved');if(s)s.textContent='保存中…';clearTimeout(saveT);saveT=setTimeout(()=>flush().catch(()=>{}),500)}
+const touch=c=>{c.updated=Date.now();mark(c.id)};
+function flush(){clearTimeout(saveT);const run=async()=>{if(!key||!dirty.size)return;const ids=[...dirty];dirty.clear();
+  try{const out=[];for(const id of ids){const o=id==='settings'?S:clients.get(id);if(o)out.push({id,...await encO(key,o)})}
+   await write(['records'],t=>out.forEach(o=>t.objectStore('records').put(o)));
+   const s=$('.saved');if(s&&!dirty.size)s.textContent='保存済み'}
+  catch(e){ids.forEach(i=>dirty.add(i));toast('保存できませんでした。端末の空き容量を確認してください。',true);throw e}};
+ const p=chain.then(run);chain=p.catch(()=>{});return p}
+/* ===== 画面の切りかえとロック ===== */
+let urls=[],lastAct=Date.now(),customer=false,returnTo=null;
+function show(...n){urls.forEach(URL.revokeObjectURL);urls=[];$('#toast').hidden=true;app.replaceChildren(...n);scrollTo(0,0)}
+/* 記入し直したら赤い枠を消す */
+['input','click','pointerup'].forEach(e=>app.addEventListener(e,x=>{if(x.target.closest('input,textarea,select,button,svg'))x.target.closest('.err')?.classList.remove('err')}));
+const bar=(title,back,...r)=>h('header',{class:'top'},h('div',{},back&&h('button',{class:'plain',onclick:back},'← 戻る'),h('h1',{},title),h('span',{class:'saved','aria-live':'polite'}),r));
+async function lock(msg){try{await flush()}catch(e){return}
+ key=null;clients=new Map();S=null;customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));$('#print').replaceChildren();lockView(msg)}
+['pointerdown','keydown','scroll'].forEach(e=>addEventListener(e,()=>lastAct=Date.now(),{passive:true}));
+const idle=()=>{if(key&&S&&Date.now()-lastAct>S.lockMin*60000)lock('しばらく操作がなかったため、画面をロックしました。')};
+setInterval(idle,15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});else idle()});
+addEventListener('pagehide',()=>flush().catch(()=>{}));
+
+async function enter(raw){key=await imp(raw);clients=new Map();S=null;
+ for(const r of await all('records')){const o=await decO(key,r);if(r.id==='settings')S=o;else clients.set(r.id,o)}
+ S={...structuredClone(DEF),...S};lastAct=Date.now();
+ const c=returnTo&&clients.get(returnTo);returnTo=null;c?clientView(c):listView()}
+function setupView(){const a=pw('パスコードを決める（6文字以上）','new-password'),b=pw('もう一度入力','new-password'),er=h('p',{class:'errmsg',role:'alert'});
+ show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();
+  if(a.i.value.length<6)return er.textContent='6文字以上にしてください。';if(a.i.value!==b.i.value)return er.textContent='2つのパスコードが違います。';
+  const raw=crypto.getRandomValues(new Uint8Array(32));const m=await makeMeta(a.i.value,raw);await write(['meta'],t=>t.objectStore('meta').put(m));navigator.storage?.persist?.();await enter(raw)}},
+  h('h1',{},'アートメイク カルテ'),h('p',{},'最初に、カルテを開くためのパスコードを決めます。'),
+  h('p',{class:'warnbox'},'パスコードを忘れると、カルテは誰にも開けません。必ず別の場所に控えてください。'),a.el,b.el,er,h('button',{class:'main'},'はじめる'),importBtn())))}
+function lockView(msg){const a=pw('パスコード'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'開く');
+ show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();if(bt.disabled)return;bt.disabled=true;er.textContent='';
+  let raw;try{raw=await rawKey(a.i.value,await get('meta','key'))}catch(x){er.textContent='パスコードが違います。';a.i.value='';bt.disabled=false;return}
+  try{await enter(raw)}catch(x){key=null;er.textContent='カルテを読み込めませんでした。バックアップから戻してください。';bt.disabled=false}}},
+  h('h1',{},'アートメイク カルテ'),msg&&h('p',{class:'big'},msg),a.el,er,bt)))}
+/* ===== お客様一覧 ===== */
+const nameOf=c=>c.info.name||'（お名前 未入力）';
+const ageOf=c=>{const{by,bm,bd}=c.info;if(!by||!bm||!bd)return null;const d=new Date();let a=d.getFullYear()-by;if(d.getMonth()+1<bm||(d.getMonth()+1==bm&&d.getDate()<bd))a--;return a};
+const lastM=c=>c.monshins.filter(m=>m.done).at(-1);
+const flags=c=>{const m=lastM(c);return m?m.qs.filter(([id])=>['はい','相談したい'].includes(m.ans[id]?.v)).map(([id,q])=>({q,...m.ans[id]})):[]};
+const visitsOf=c=>[...c.visits].sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
+function listView(){const box=h('div',{style:'display:grid;gap:8px'}),s=h('input',{type:'search',placeholder:'お名前・フリガナ・電話番号でさがす','aria-label':'お客様をさがす',oninput:()=>draw()});
+ const norm=t=>(t||'').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g,x=>String.fromCharCode(x.charCodeAt(0)+96)).replace(/[\s-]/g,'');
+ const draw=()=>{const k=norm(s.value),r=[...clients.values()].filter(c=>norm([c.info.name,c.info.kana,c.info.tel].join('|')).includes(k)).sort((a,b)=>b.updated-a.updated);
+  box.replaceChildren(...r.map(c=>{const v=visitsOf(c)[0],f=flags(c).length;return h('button',{class:'client',onclick:()=>clientView(c)},h('span',{class:'grow'},h('b',{},nameOf(c)),h('br'),h('span',{class:'sub'},v?`最終施術 ${jd(v.date)}　${areaNames(v.areas)}`:'施術記録なし')),
+   !lastM(c)?h('span',{class:'tag'},'問診 未完了'):f?h('span',{class:'tag w'},`要確認 ${f}`):null)}));
+  if(!r.length)box.append(h('p',{class:'sub'},clients.size?'見つかりませんでした。':'まだ登録がありません。「新しいお客様」から始めてください。'))};draw();
+ const old=clients.size&&Date.now()-S.lastBackup>7*864e5;
+ show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),h('button',{class:'plain',onclick:()=>lock()},'ロック')),
+ h('main',{},old&&h('div',{class:'warnbox row'},h('span',{class:'grow'},S.lastBackup?`最後のバックアップは ${new Date(S.lastBackup).toLocaleDateString('ja-JP')} です。`:'まだバックアップがありません。端末が壊れるとカルテは戻せません。'),h('button',{onclick:backup},'バックアップ')),
+ h('button',{class:'main',onclick:()=>{const c={id:uid(),created:Date.now(),updated:Date.now(),info:{},monshins:[],consents:[],visits:[],memo:''};clients.set(c.id,c);touch(c);clientView(c)}},'＋ 新しいお客様'),s,box))}
+/* ===== お客様のページ ===== */
+function dl(o){return h('dl',{},Object.entries(o).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>[h('dt',{},k),h('dd',{},v)]))}
+const birth=c=>c.info.by?`${c.info.by}/${c.info.bm||'?'}/${c.info.bd||'?'}${ageOf(c)!=null?`（${ageOf(c)}歳）`:''}`:'';
+const infoDl=c=>dl({'お名前':c.info.name,'フリガナ':c.info.kana,'生年月日':birth(c),'電話番号':c.info.tel,'メール':c.info.mail,'住所':c.info.addr,'緊急連絡先':c.info.emg});
+function clientView(c,tab='monshin'){customer=false;const f=flags(c);
+ const T={monshin:'お客様情報・問診',consent:'同意書',visit:'施術記録',after:'アフターケア'};
+ const body={monshin:tabMonshin,consent:tabConsent,visit:tabVisit,after:tabAfter}[tab](c);
+ show(bar(nameOf(c),listView,h('button',{class:'plain',onclick:()=>printClient(c)},'印刷')),
+ h('main',{},f.length?h('div',{class:'warnbox'},h('b',{},'施術前に確認すること'),h('ul',{},f.map(x=>h('li',{},x.q,' → ',h('b',{},x.v),x.d&&`（${x.d}）`)))):null,
+ h('div',{class:'tabs',role:'tablist'},Object.entries(T).map(([k,v])=>h('button',{role:'tab','aria-selected':String(k===tab),onclick:()=>clientView(c,k)},v))),body))}
+const wrap=(...k)=>h('div',{style:'display:grid;gap:16px'},...k);
+function tabMonshin(c){const draft=c.monshins.find(m=>!m.done),m=lastM(c);
+ return wrap(h('div',{class:'card'},h('p',{},draft?'記入の途中です。':m?`最新の問診：${jd(m.date)}`:'端末をお客様に渡して、記入してもらいます。'),
+  h('p',{class:'sub'},'記入が終わると自動でロックされ、ほかのお客様のカルテは見えません。'),
+  h('div',{class:'row'},h('button',{class:'main',onclick:()=>{let d=draft;if(!d){d={id:uid(),date:today(),areas:[],ans:{},sig:[],done:false};c.monshins.push(d);touch(c)}monshinForm(c,d)}},draft?'続きを記入してもらう':m?'問診をもう一度記入してもらう':'お客様に記入してもらう'),h('button',{onclick:()=>infoEdit(c)},'お客様情報を直す'))),
+  h('div',{class:'card'},h('h2',{},'お客様情報'),infoDl(c),field(c,c,'memo','スタッフ用メモ','area')),
+  [...c.monshins].filter(x=>x.done).reverse().map((x,i)=>{const d=h('details',{class:'card',open:i===0},h('summary',{},h('b',{},`問診 ${jd(x.date)}（${areaNames(x.areas)}）`)),monshinRead(x));return d}),
+  h('div',{},h('button',{class:'danger',onclick:async()=>{if(await dlg('このお客様のカルテを消しますか',h('p',{},`${nameOf(c)} 様の問診・同意書・施術記録・写真がすべて消え、元に戻せません。施術の記録は法律で一定期間の保存が必要な場合があります。`),'完全に消す','やめる',true)){
+   try{await flush();const ps=c.visits.flatMap(v=>v.photos.map(p=>p.id));await write(['records','photos'],t=>{t.objectStore('records').delete(c.id);ps.forEach(i=>t.objectStore('photos').delete(i))});clients.delete(c.id);dirty.delete(c.id);listView();toast('消しました')}catch(e){toast('消せませんでした。',true)}}}},'このお客様のカルテを消す')))}
+function monshinRead(m){return wrap(dl(Object.fromEntries(m.qs.map(([id,q])=>[q,(m.ans[id]?.v||'未回答')+(m.ans[id]?.d?`（${m.ans[id].d}）`:'')]))),m.wish&&dl({'ご希望・不安なこと':m.wish}),h('div',{},h('p',{class:'sub'},'ご署名'),sig(m.sig)))}
+/* ===== 入力部品 ===== */
+function field(c,o,k,label,type='text',opt={}){const el=type==='area'?h('textarea',{}):h('input',{type,inputmode:opt.im,autocomplete:'off',list:opt.list,placeholder:opt.ph});el.value=o[k]||'';
+ el.addEventListener('input',()=>{o[k]=el.value;c===S?mark('settings'):touch(c)});
+ return h('label',{class:'f','data-k':k},h('span',{},label,opt.req&&h('span',{class:'req'},'必須')),el)}
+function chips(list,isOn,on,multi){const b=h('div',{class:'chips'});const d=()=>[...b.children].forEach((x,i)=>x.setAttribute('aria-pressed',String(isOn(list[i][0]))));
+ b.append(...list.map(([k,v])=>h('button',{type:'button',onclick:()=>{on(k);d()}},v)));d();return b}
+const toggle=(a,k)=>{const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1)};
+const areaChips=(o,on)=>chips(Object.entries(AREAS),k=>o.areas.includes(k),k=>{toggle(o.areas,k);o.areas.sort((a,b)=>Object.keys(AREAS).indexOf(a)-Object.keys(AREAS).indexOf(b));on()});
+function sel(c,o,k,label,opts){const e=h('select',{'aria-label':label},h('option',{value:''},label),opts.map(([v,t])=>h('option',{value:v},t)));e.value=o[k]||'';e.addEventListener('change',()=>{o[k]=e.value;touch(c)});return e}
+const wareki=y=>y>2019?`令和${y-2018}`:y==2019?'平成31/令和元':y>1989?`平成${y-1988}`:y==1989?'昭和64/平成元':y>1926?`昭和${y-1925}`:'';
+function infoFields(c){const i=c.info,Y=new Date().getFullYear(),n=(a,b)=>Array.from({length:b-a+1},(_,x)=>a+x);
+ return wrap(h('div',{class:'g2'},field(c,i,'name','お名前','text',{req:1}),field(c,i,'kana','フリガナ','text',{req:1})),
+ h('div',{class:'f','data-k':'birth'},h('span',{},'生年月日',h('span',{class:'req'},'必須')),h('div',{class:'g3'},sel(c,i,'by','年',n(Y-95,Y-10).reverse().map(y=>[y,`${y}（${wareki(y)}）`])),sel(c,i,'bm','月',n(1,12).map(x=>[x,x+'月'])),sel(c,i,'bd','日',n(1,31).map(x=>[x,x+'日'])))),
+ h('div',{class:'g2'},field(c,i,'tel','電話番号','tel',{req:1}),field(c,i,'mail','メールアドレス','email')),field(c,i,'addr','ご住所'),field(c,i,'emg','緊急連絡先（お名前・続柄・電話番号）'))}
+function infoEdit(c){show(bar('お客様情報を直す',()=>clientView(c)),h('main',{},h('div',{class:'card'},infoFields(c)),h('button',{class:'main',onclick:()=>clientView(c)},'終わる')))}
+/* 手書き：線は拡大しても荒れない形で保存します */
+const NS='http://www.w3.org/2000/svg';
+const BG={
+ sig:{w:600,h:180,s:'<path d="M30 145H570" stroke="#d5ced9"/>'},
+ brow:{w:600,h:250,m:1,s:'<path d="M55 118C95 72 175 62 250 92C252 100 252 108 248 114C180 90 110 95 55 118Z" fill="#f1ecf2"/><path d="M80 182Q155 130 228 184Q155 214 80 182Z"/><circle cx="154" cy="176" r="19"/><path d="M80 164Q155 112 230 166"/>'},
+ eye:{w:600,h:230,m:1,s:'<path d="M42 128Q145 38 254 134Q150 186 42 128Z"/><circle cx="148" cy="117" r="33"/><circle cx="148" cy="117" r="13" fill="#d9d2dd"/><path d="M42 100Q145 12 256 108"/><path d="M70 100L54 82M95 82L84 60M125 72L120 48M157 71L160 47M190 81L201 60M220 99L237 82"/>'},
+ lip:{w:600,h:280,s:'<path d="M110 138C180 98 235 62 268 66C284 68 292 80 300 80C308 80 316 68 332 66C365 62 420 98 490 138C430 200 370 226 300 226C230 226 170 200 110 138Z"/><path d="M110 138C190 132 250 146 300 142C350 146 410 132 490 138"/>'}};
+function pad(strokes,kind,o={}){const b=BG[kind],el=document.createElementNS(NS,'svg');el.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);el.setAttribute('class','pad'+(o.ro?' ro':'')+(kind==='sig'?' sig':''));el.setAttribute('role','img');el.setAttribute('aria-label',kind==='sig'?'署名':AREAS[kind]+'のデザイン図');
+ const g=`<g fill="none" stroke="${kind==='sig'?'#d5ced9':'#a99fae'}" stroke-width="2">${b.s}</g>`;
+ el.innerHTML=g+(b.m?`<g transform="translate(600 0) scale(-1 1)">${g}</g>`:'')+(kind==='sig'?'':'<g fill="#6a6272" font-size="16"><text x="14" y="26">お客様の右</text><text x="506" y="26">お客様の左</text></g>');
+ const layer=document.createElementNS(NS,'g');el.append(layer);
+ const pts=s=>{const p=s.p.length===2?[...s.p,s.p[0]+.1,s.p[1]]:s.p;return p.join(' ')};
+ const add=s=>{const l=document.createElementNS(NS,'polyline');for(const[k,v]of Object.entries({fill:'none',stroke:s.c,'stroke-width':s.w,'stroke-linecap':'round','stroke-linejoin':'round',points:pts(s)}))l.setAttribute(k,v);layer.append(l);return l};
+ el.redraw=()=>{layer.replaceChildren();strokes.forEach(add)};el.redraw();
+ if(!o.ro){let cur,line,pid=null,pen=false;const pos=e=>{const r=el.getBoundingClientRect();return[Math.round((e.clientX-r.left)/r.width*b.w*10)/10,Math.round((e.clientY-r.top)/r.height*b.h*10)/10]};
+  el.addEventListener('pointerdown',e=>{if(pid!==null||e.button>0||(pen&&e.pointerType==='touch'))return;if(e.pointerType==='pen')pen=true;e.preventDefault();pid=e.pointerId;try{el.setPointerCapture(pid)}catch(x){}cur={c:o.color?.()||'#1d1722',w:o.width?.()||3.5,p:pos(e)};strokes.push(cur);line=add(cur)});
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;const ev=e.getCoalescedEvents?.();(ev?.length?ev:[e]).forEach(x=>cur.p.push(...pos(x)));line.setAttribute('points',pts(cur))});
+  const end=e=>{if(e.pointerId!==pid)return;pid=null;o.on?.()};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
+ return el}
+const sig=s=>pad(s||[],'sig',{ro:1});
+function signPad(c,o,k,label){o[k]=o[k]||[];const p=pad(o[k],'sig',{on:()=>touch(c)});return h('div',{class:'f','data-k':k},h('span',{},label,h('span',{class:'req'},'必須')),h('span',{class:'sub'},'枠の中に、指かペンで書いてください'),p,h('div',{},h('button',{type:'button',onclick:()=>{o[k].length=0;p.redraw();touch(c)}},'書き直す')))}
+function drawPad(c,o,kind){o[kind]=o[kind]||[];let col='#5a3a2c',w=3;const p=pad(o[kind],kind,{on:()=>touch(c),color:()=>col,width:()=>w});
+ const cs=[['#5a3a2c','茶'],['#1d1722','黒'],['#c2304a','赤'],['#2563a8','青']],cb=h('div',{class:'row'},cs.map(([x,n])=>h('button',{type:'button',class:'dot','aria-label':n,'aria-pressed':String(x===col),onclick:e=>{col=x;[...cb.children].forEach(y=>y.setAttribute('aria-pressed',String(y===e.currentTarget)))}},h('i',{style:'background:'+x}))));
+ return wrap(p,h('div',{class:'row'},cb,chips([[1.5,'細い'],[3,'ふつう'],[7,'太い']],x=>x===w,x=>w=x),h('button',{type:'button',onclick:()=>{o[kind].pop();p.redraw();touch(c)}},'1つ戻す'),h('button',{type:'button',onclick:async()=>{if(o[kind].length&&await dlg('図の書き込みを全部消しますか',h('p',{},'消した書き込みは戻せません。'),'消す','やめる',true)){o[kind].length=0;p.redraw();touch(c)}}},'全部消す')))}
+/* ===== お客様が記入する画面 ===== */
+const custBar=(t,c)=>bar(t,null,h('button',{class:'plain',onclick:()=>{returnTo=c.id;lock('スタッフにお返しください。記入した内容は保存されています。')}},'中断する'));
+function check(root,errs){root.querySelectorAll('.err').forEach(e=>e.classList.remove('err'));const n=errs.map(k=>root.querySelector(`[data-k="${k}"]`)).filter(Boolean);n.forEach(e=>e.classList.add('err'));if(n[0]){n[0].scrollIntoView({block:'center'});toast(`赤い枠のところを確認してください（${n.length}か所）`,true)}return!n.length}
+const finish=async(c)=>{touch(c);returnTo=c.id;await lock('ご記入ありがとうございました。端末をスタッフにお返しください。')};
+const validBirth=i=>{if(!i.by||!i.bm||!i.bd)return false;const d=new Date(i.by,i.bm-1,i.bd);return d.getMonth()===i.bm-1&&d<new Date()};
+function monshinForm(c,m){customer=true;const qbox=h('div',{style:'display:grid;gap:18px'}),qs=()=>[...QS,...m.areas.flatMap(a=>QA[a])];
+ const drawQ=()=>qbox.replaceChildren(...qs().map(([id,q],n)=>{const a=m.ans[id]||(m.ans[id]={});const d=field(c,a,'d','くわしく教えてください（わかる範囲で）');d.hidden=!a.v||a.v==='いいえ';
+  return h('div',{class:'q','data-k':'q-'+id,role:'group','aria-label':q},h('p',{class:'big'},`${n+1}. ${q}`),chips(['いいえ','はい','相談したい'].map(x=>[x,x]),x=>a.v===x,x=>{a.v=x;d.hidden=x==='いいえ';if(d.hidden){a.d='';d.querySelector('input').value=''}touch(c)}),d)}));drawQ();
+ const main=h('main',{},h('div',{class:'card'},h('h2',{},'お客様について'),infoFields(c)),
+  h('div',{class:'card'},h('h2',{},'ご希望の部位'),h('div',{'data-k':'areas'},areaChips(m,()=>{touch(c);drawQ()})),h('p',{class:'sub'},'複数選べます'),field(c,m,'wish','ご希望の仕上がり・不安なこと','area')),
+  h('div',{class:'card'},h('h2',{},'体調・体質について'),h('p',{class:'sub'},'安全に施術するための質問です。答えにくいことは「相談したい」を選んでください。'),qbox),
+  h('div',{class:'card'},signPad(c,m,'sig','内容に間違いがないことを確認し、署名します')),
+  h('button',{class:'main',onclick:()=>{const i=c.info,e=[];['name','kana'].forEach(k=>{if(!i[k]?.trim())e.push(k)});if(!validBirth(i))e.push('birth');if((i.tel||'').normalize('NFKC').replace(/\D/g,'').length<10)e.push('tel');if(!m.areas.length)e.push('areas');qs().forEach(([id])=>{if(!m.ans[id]?.v)e.push('q-'+id)});if(!m.sig.length)e.push('sig');
+   if(!check(main,e))return;m.qs=qs();const ids=new Set(m.qs.map(q=>q[0]));for(const k in m.ans)if(!ids.has(k))delete m.ans[k];m.date=today();m.done=true;finish(c)}},'記入を終える'));
+ show(custBar('問診票',c),main)}
+/* ===== 同意書 ===== */
+function tabConsent(c){const nw=h('div',{class:'card'},h('h2',{},'新しい同意書'),h('p',{},'今回の部位を選んでから、お客様に渡してください。'));const o={areas:[...(lastM(c)?.areas||[])]};
+ nw.append(areaChips(o,()=>{}),h('div',{},h('button',{class:'main',onclick:()=>{if(!o.areas.length)return toast('部位を選んでください',true);
+  if(!c.info.name||ageOf(c)==null)return toast('先に、お客様情報（お名前・生年月日）を入力してください',true);
+  c.consents=c.consents.filter(x=>x.done);const d={id:uid(),date:today(),areas:o.areas,items:[...lines(S.consent.common),...o.areas.flatMap(a=>lines(S.consent[a]))],ok:[],sig:[],minor:ageOf(c)<18,done:false};c.consents.push(d);touch(c);consentForm(c,d)}},'お客様に読んでもらう')));
+ const dn=c.consents.filter(x=>x.done).reverse();
+ return wrap(nw,dn.map((x,i)=>h('details',{class:'card',open:i===0},h('summary',{},h('b',{},`同意書 ${jd(x.date)}（${areaNames(x.areas)}）`)),consentRead(x))))}
+function consentRead(x){return wrap(h('div',{class:'doc'},h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用':x.sns}),h('div',{},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{},h('p',{class:'sub'},`保護者のご署名（${x.gname}）`),sig(x.gsig)))}
+function staffList(){const id='staffs';return h('datalist',{id},[...lines(S.staff),...lines(S.doctors)].map(x=>h('option',{value:x})))}
+function consentForm(c,x){customer=true;x.name=c.info.name;
+ const main=h('main',{},h('div',{class:'card big'},h('h2',{},`${nameOf(c)} 様　／　部位：${areaNames(x.areas)}`),h('p',{},'説明を受けた内容を読み、1つずつチェックを入れてください。わからないことは、チェックを入れる前にスタッフに聞いてください。'),
+  h('div',{},x.items.map((t,i)=>h('label',{class:'chk','data-k':'c'+i},h('input',{type:'checkbox',checked:x.ok.includes(i),onchange:()=>{toggle(x.ok,i);touch(c)}}),h('span',{},t))))),
+  h('div',{class:'card'},h('div',{class:'f','data-k':'sns'},h('span',{},'施術前後の写真を、SNSや広告に使ってもよいですか',h('span',{class:'req'},'必須')),h('span',{class:'sub'},'記録用の写真とは別の確認です。「いいえ」でも施術に影響はありません。'),chips([['いいえ','いいえ'],['顔全体が写らなければよい','顔全体が写らなければよい'],['はい','はい']],k=>x.sns===k,k=>{x.sns=k;touch(c)})),
+  field(c,x,'staff','説明した人（スタッフが記入）','text',{req:1,list:'staffs'}),staffList()),
+  h('div',{class:'card'},signPad(c,x,'sig',`上の内容を理解し、施術を受けることに同意します（${jd(today())}）`),
+  x.minor&&[h('p',{class:'warnbox'},'18歳未満の方は、保護者の同意が必要です。'),field(c,x,'gname','保護者のお名前・続柄','text',{req:1}),signPad(c,x,'gsig','保護者のご署名')]),
+  h('button',{class:'main',onclick:()=>{const e=x.items.map((_,i)=>i).filter(i=>!x.ok.includes(i)).map(i=>'c'+i);if(!x.sns)e.push('sns');if(!x.staff?.trim())e.push('staff');if(!x.sig.length)e.push('sig');if(x.minor){if(!x.gname?.trim())e.push('gname');if(!x.gsig.length)e.push('gsig')}
+   if(!check(main,e))return;x.date=today();x.done=true;finish(c)}},'同意して終える'));
+ show(custBar('施術同意書',c),main)}
+/* ===== 施術記録 ===== */
+function tabVisit(c){return wrap(h('button',{class:'main',onclick:()=>{const p=visitsOf(c)[0];const v={id:uid(),created:Date.now(),date:today(),areas:[...(lastM(c)?.areas||p?.areas||[])],tech:{},draw:{},pig:[{}],photos:[],doctor:p?.doctor||lines(S.doctors)[0]||'',staff:p?.staff||''};c.visits.push(v);touch(c);visitForm(c,v)}},'＋ 今日の施術を記録する'),
+ visitsOf(c).map(v=>h('button',{class:'client',onclick:()=>visitForm(c,v)},h('span',{class:'grow'},h('b',{},jd(v.date)),`　${areaNames(v.areas)}`,h('br'),h('span',{class:'sub'},[v.staff&&'施術 '+v.staff,v.photos.length&&`写真 ${v.photos.length}枚`,v.next&&'次回 '+jd(v.next)].filter(Boolean).join('　'))),h('span',{},'開く'))),
+ !c.visits.length&&h('p',{class:'sub'},'まだ施術記録がありません。'))}
+function visitForm(c,v){const per=h('div',{style:'display:grid;gap:16px'}),st=h('div',{class:'row'});
+ const status=()=>{const m=lastM(c);st.replaceChildren(m?h('span',{class:'tag '+(m.date===v.date?'o':'w')},`問診 ${jd(m.date)}`):h('span',{class:'tag w'},'問診がまだです'),...v.areas.map(a=>{const x=c.consents.filter(x=>x.done&&x.areas.includes(a)).at(-1);return h('span',{class:'tag '+(x?'o':'w')},x?`${AREAS[a]}の同意書 ${jd(x.date)}`:`${AREAS[a]}の同意書がまだです`)}))};
+ const drawPer=()=>{status();per.replaceChildren(...v.areas.map(a=>{const t=v.tech[a]||(v.tech[a]=[]);return h('div',{class:'card'},h('h2',{},AREAS[a]),h('div',{class:'f'},h('span',{},'技法'),chips(TECH[a].map(x=>[x,x]),x=>t.includes(x),x=>{toggle(t,x);touch(c)})),h('div',{class:'f'},h('span',{},'デザイン図')),drawPad(c,v.draw,a))}))};drawPer();
+ const pg=h('div',{style:'display:grid;gap:10px'}),drawP=()=>pg.replaceChildren(...v.pig.map((p,i)=>h('div',{class:'pig'},field(c,p,'area','部位'),field(c,p,'name','色素（メーカー・色名）'),field(c,p,'mix','配合'),field(c,p,'lot','ロット番号'),h('button',{type:'button',class:'danger',onclick:()=>{v.pig.splice(i,1);touch(c);drawP()}},'消す'))));drawP();
+ const ph=h('div',{class:'photos'});
+ const drawPh=async()=>{const n=[];for(const p of v.photos){const r=await get('photos',p.id);if(!key)return;if(!r)continue;const u=URL.createObjectURL(new Blob([await decB(key,r)],{type:'image/jpeg'}));urls.push(u);
+  n.push(h('figure',{},h('button',{type:'button',style:'padding:0;border:0','aria-label':p.kind+'の写真を大きく見る',onclick:()=>dlg(p.kind,h('img',{src:u,alt:p.kind,style:'width:100%'}),'閉じる',null)},h('img',{src:u,alt:p.kind+'の写真'})),h('figcaption',{class:'row'},h('span',{class:'grow'},p.kind),h('button',{type:'button',class:'plain',onclick:async()=>{if(await dlg('この写真を消しますか',h('p',{},'消した写真は戻せません。'),'消す','やめる',true)){await write(['photos'],t=>t.objectStore('photos').delete(p.id));v.photos=v.photos.filter(x=>x!==p);touch(c);drawPh()}}},'消す'))))}ph.replaceChildren(...n)};
+ const addPh=kind=>h('label',{class:'file'},`＋ ${kind}の写真`,h('input',{type:'file',accept:'image/*',multiple:true,class:'sr',onchange:async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{const buf=await shrink(f),id=uid(),o=await encB(key,buf);await write(['photos'],t=>t.objectStore('photos').put({id,...o}));v.photos.push({id,kind});touch(c)}catch(x){toast('写真を保存できませんでした。',true)}}drawPh()}}));
+ show(bar(`${nameOf(c)} 様の施術記録`,()=>clientView(c,'visit')),h('main',{},st,
+ h('div',{class:'card'},h('div',{class:'g2'},field(c,v,'date','施術日','date'),field(c,v,'count','何回目','text',{ph:'例：1回目'})),h('div',{class:'f'},h('span',{},'部位'),areaChips(v,()=>{touch(c);drawPer()})),
+  h('div',{class:'g2'},field(c,v,'doctor','診察・指示した医師','text',{list:'staffs'}),field(c,v,'staff','施術者','text',{list:'staffs'}),field(c,v,'lic','施術者の資格','text',{ph:'医師・看護師など'})),staffList(),
+  field(c,v,'order','医師の診察結果・指示の内容','area'),field(c,v,'cond','当日の体調・肌の状態')),
+ per,h('div',{class:'card'},h('h2',{},'使ったもの'),pg,h('div',{},h('button',{type:'button',onclick:()=>{v.pig.push({});touch(c);drawP()}},'＋ 色素を足す')),h('div',{class:'g2'},field(c,v,'needle','針の種類'),field(c,v,'nlot','針のロット番号'),field(c,v,'machine','機械・手彫りの別'),field(c,v,'anes','麻酔（種類・量）'),field(c,v,'anesT','麻酔の時間','text',{ph:'例：13:00〜13:30'}))),
+ h('div',{class:'card'},h('h2',{},'経過'),h('div',{class:'g2'},field(c,v,'start','開始時刻','time'),field(c,v,'end','終了時刻','time')),field(c,v,'react','出血・腫れ・痛みなどの様子','area'),field(c,v,'note','施術メモ（次回に引き継ぐこと）','area'),h('div',{class:'g2'},field(c,v,'fee','料金'),field(c,v,'next','次回予定日','date'))),
+ h('div',{class:'card'},h('h2',{},'写真'),h('div',{class:'row'},addPh('施術前'),addPh('施術後')),ph),
+ h('div',{class:'row'},h('button',{class:'main',onclick:()=>clientView(c,'visit')},'記録を終える'),h('button',{class:'danger',onclick:async()=>{if(await dlg('この施術記録を消しますか',h('p',{},`${jd(v.date)} の記録と写真が消え、元に戻せません。`),'完全に消す','やめる',true)){const ids=v.photos.map(p=>p.id);c.visits=c.visits.filter(x=>x!==v);touch(c);try{await flush();await write(['photos'],t=>ids.forEach(i=>t.objectStore('photos').delete(i)))}catch(e){}clientView(c,'visit')}}},'この記録を消す'))));drawPh()}
+async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(i.naturalWidth*k);cv.height=Math.round(i.naturalHeight*k);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);
+ const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.86));return await b.arrayBuffer()}finally{URL.revokeObjectURL(u)}}
+/* ===== アフターケア ===== */
+const afterItems=a=>[...lines(S.after.common),...a.flatMap(x=>lines(S.after[x]))];
+function tabAfter(c){const o={areas:[...(visitsOf(c)[0]?.areas||lastM(c)?.areas||[])]},b=h('div',{class:'doc big'}),d=()=>b.replaceChildren(h('ul',{},afterItems(o.areas).map(t=>h('li',{},t))));d();
+ return h('div',{class:'card'},h('h2',{},'施術後の過ごし方'),areaChips(o,d),b,(S.clinic||S.tel)&&h('p',{},`ご連絡先：${S.clinic}　${S.tel}`),h('div',{class:'row'},h('button',{class:'main',onclick:()=>doPrint(h('section',{class:'doc'},h('h1',{},'施術後の過ごし方'),h('p',{},`${nameOf(c)} 様　／　${areaNames(o.areas)}　／　${jd(today())}`),h('ul',{},afterItems(o.areas).map(t=>h('li',{},t))),h('p',{},`ご連絡先：${S.clinic}　${S.tel}`)))},'印刷する'),
+  h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(`【施術後の過ごし方】${areaNames(o.areas)}\n\n`+afterItems(o.areas).map(t=>'・'+t).join('\n')+`\n\n${S.clinic} ${S.tel}`);toast('コピーしました。LINEやメールに貼り付けられます')}catch(e){toast('コピーできませんでした。',true)}}},'文章をコピー')))}
+/* ===== 印刷 ===== */
+function doPrint(...n){$('#print').replaceChildren(...n.flat().filter(Boolean));print()}
+function visitRead(v){return h('section',{},h('h2',{},`施術記録 ${jd(v.date)}（${areaNames(v.areas)}）`),dl({'何回目':v.count,'診察・指示した医師':v.doctor,'医師の診察結果・指示':v.order,'施術者':[v.staff,v.lic].filter(Boolean).join('／'),'当日の体調・肌':v.cond,'色素':v.pig.map(p=>[p.area,p.name,p.mix&&'配合 '+p.mix,p.lot&&'ロット '+p.lot].filter(Boolean).join('　')).filter(Boolean).join('\n'),'針':[v.needle,v.nlot&&'ロット '+v.nlot].filter(Boolean).join('　'),'機械・手彫り':v.machine,'麻酔':[v.anes,v.anesT].filter(Boolean).join('　'),'時刻':v.start||v.end?`${v.start||''}〜${v.end||''}`:'','経過':v.react,'メモ':v.note,'料金':v.fee,'次回予定':v.next&&jd(v.next),'写真':v.photos.length?`${v.photos.length}枚（端末に保存）`:''}),
+ v.areas.map(a=>[h('h3',{},`${AREAS[a]}　${(v.tech[a]||[]).join('、')}`),v.draw[a]?.length?pad(v.draw[a],a,{ro:1}):null]))}
+function printClient(c){const m=lastM(c),x=c.consents.filter(x=>x.done);doPrint(h('section',{},h('h1',{},`カルテ　${nameOf(c)} 様`),S.clinic&&h('p',{},S.clinic),infoDl(c),c.memo&&dl({'メモ':c.memo})),m&&h('section',{},h('h2',{},`問診 ${jd(m.date)}（${areaNames(m.areas)}）`),monshinRead(m)),visitsOf(c).map(v=>{const e=visitRead(v);e.classList.add('pb');return e}),h('div',{},x.map(y=>h('section',{class:'pb'},h('h2',{},`同意書 ${jd(y.date)}（${areaNames(y.areas)}）`),consentRead(y)))))}
+/* ===== 設定とバックアップ ===== */
+const b64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const packed=r=>JSON.stringify({id:r.id,iv:b64(r.iv),ct:b64(r.ct),...(r.salt?{salt:b64(r.salt)}:{})}),unpack=r=>({id:r.id,iv:unb(r.iv),ct:unb(r.ct).buffer,...(r.salt?{salt:unb(r.salt)}:{})});
+async function backup(){try{await flush();const parts=['{"app":"artmake-karte","v":1,"meta":',packed(await get('meta','key'))];for(const s of['records','photos']){parts.push(`,"${s}":[`);(await all(s)).forEach((r,i)=>parts.push(i?',':'',packed(r)));parts.push(']')}parts.push('}');
+ const f=new File(parts,`カルテ控え_${today()}.json`,{type:'application/json'}),mobile=matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]});
+ if(!await dlg('バックアップの準備ができました',h('p',{},'中身は暗号化されています。戻すときは、今のパスコードが必要です。この端末とは別の場所に保存してください。'),'保存する'))return;
+ if(mobile)await navigator.share({files:[f]});else{const u=URL.createObjectURL(f);h('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+ S.lastBackup=Date.now();mark('settings');toast('バックアップを書き出しました')}catch(e){if(e.name!=='AbortError')toast('バックアップできませんでした。',true)}}
+function importBtn(){return h('label',{class:'file'},'バックアップから戻す',h('input',{type:'file',accept:'.json,application/json',class:'sr',onchange:async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let d,m;try{d=JSON.parse(await f.text());if(d.app!=='artmake-karte'||d.v!==1)throw 0;m=unpack(d.meta)}catch(x){return toast('カルテのバックアップではないようです。',true)}
+ const a=pw('バックアップしたときのパスコード');if(!await dlg('バックアップから戻しますか',h('div',{class:'f'},h('p',{},'今この端末にあるカルテは、バックアップの内容にすべて置きかわります。'),a.el),'置きかえる','やめる',true))return;
+ let raw,rs,ps;try{raw=await rawKey(a.i.value,m)}catch(x){return toast('パスコードが違います。何も変えていません。',true)}
+ try{const k=await imp(raw);rs=d.records.map(unpack);ps=d.photos.map(unpack);for(const r of rs)await decO(k,r);for(const r of ps)await decB(k,r)}catch(x){return toast('ファイルが壊れているため、戻せません。何も変えていません。',true)}
+ try{if(key)await flush();await write(['meta','records','photos'],t=>{for(const[s,l]of[['meta',[m]],['records',rs],['photos',ps]]){const o=t.objectStore(s);o.clear();l.forEach(r=>o.put(r))}});await enter(raw);toast('バックアップから戻しました')}catch(x){toast('戻せませんでした。',true)}}}))}
+function settingsView(){const lk=h('select',{onchange:e=>{S.lockMin=+e.target.value;mark('settings')}},[3,5,10,20,30].map(n=>h('option',{value:n},n+'分')));lk.value=S.lockMin;
+ const txt=(o,t)=>h('div',{class:'card'},h('h2',{},t),h('p',{class:'sub'},'1行が1項目になります。'),field(S,o,'common','共通','area'),Object.entries(AREAS).map(([k,v])=>field(S,o,k,v,'area')));
+ const ct=txt(S.consent,'同意書の文章'),at=txt(S.after,'アフターケアの文章');[ct,at].forEach(x=>x.querySelector('textarea').style.minHeight='300px');
+ ct.append(h('p',{class:'sub'},'直しても、署名済みの同意書は変わりません。'));
+ show(bar('設定',listView),h('main',{},h('div',{class:'card'},h('h2',{},'お店の情報'),field(S,S,'clinic','お店・医院の名前'),field(S,S,'tel','電話番号','tel'),h('div',{class:'g2'},field(S,S,'doctors','医師の名前（1行に1人）','area'),field(S,S,'staff','施術者の名前（1行に1人）','area'))),
+ h('div',{class:'card'},h('h2',{},'バックアップ'),h('p',{},'カルテはこの端末の中だけにあります。故障や紛失に備えて、週に1回は書き出してください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'バックアップを書き出す'),importBtn())),
+ h('div',{class:'card'},h('h2',{},'ロック'),h('label',{class:'f'},h('span',{},'操作がないときにロックするまで'),lk),h('div',{},h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=pw('新しいパスコード（6文字以上）','new-password'),c=pw('新しいパスコードをもう一度','new-password');if(!await dlg('パスコードを変える',h('div',{class:'f'},a.el,b.el,c.el),'変える'))return;
+  if(b.i.value.length<6||b.i.value!==c.i.value)return toast('新しいパスコードが短いか、2つが違います。変えていません。',true);try{const raw=await rawKey(a.i.value,await get('meta','key')),m=await makeMeta(b.i.value,raw);await write(['meta'],t=>t.objectStore('meta').put(m));toast('パスコードを変えました')}catch(e){toast('今のパスコードが違います。変えていません。',true)}}},'パスコードを変える'))),ct,at))}
+/* ===== 開始 ===== */
+async function start(){
+ if(!window.crypto?.subtle||!window.indexedDB)return show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'この開き方ではカルテを安全に保存できません。https:// で始まるアドレスから開いてください。'))));
+ db=await openDB();(await get('meta','key'))?lockView():setupView()}
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+const boot=()=>start().catch(()=>show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'カルテを開けませんでした。プライベートブラウズではない画面で開いてください。')))));
+/* 2つの画面で同時に開くと上書きし合うため、1つだけにします */
+if(navigator.locks)navigator.locks.request('artmake-karte',{ifAvailable:true},l=>{if(l){boot();return new Promise(()=>{})}show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'カルテは別の画面で開いています。そちらを閉じてから、もう一度開いてください。'),h('button',{class:'main',onclick:()=>location.reload()},'もう一度開く'))))});else boot();
+</script>
+</body>
+</html>
