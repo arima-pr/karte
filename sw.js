@@ -1,5 +1,5 @@
 // 電波がなくても開けるようにするためのファイル（カルテの中身はここには入りません）
-const CACHE = 'artmake-karte-app-2';
+const CACHE = 'artmake-karte-app-3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
