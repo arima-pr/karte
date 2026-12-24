@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f5f3f5">
+<meta name="theme-color" content="#eef5f8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="カルテ">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-512.png">
 <title>アートメイク カルテ</title>
 <style>
-:root{--bg:#f5f3f5;--card:#fff;--ink:#2a2430;--sub:#6a6272;--line:#dcd6df;--main:#7d3350;--soft:#f6e9ee;--warn:#8a4b00;--warnbg:#fff1dc;--ok:#22643f;--okbg:#e4f3ea;--bad:#b3261e}
+:root{--bg:#eef5f8;--card:#fff;--ink:#22303a;--sub:#5a6973;--line:#d0dee5;--main:#2f6f8c;--soft:#e0eff5;--warn:#8a4b00;--warnbg:#fff1dc;--ok:#22643f;--okbg:#e4f3ea;--bad:#b3261e}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif}
@@ -26,8 +26,8 @@ button.main{background:var(--main);border-color:var(--main);color:#fff;font-weig
 button.danger{color:var(--bad)}
 button.plain{border-color:transparent;background:transparent;color:var(--main);padding:8px 10px}
 button:disabled{opacity:.5}
-:focus-visible{outline:3px solid #c98aa3;outline-offset:2px}
-input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:46px;padding:9px 12px;border:1px solid #b9b0be;border-radius:8px;background:#fff}
+:focus-visible{outline:3px solid #8db4c6;outline-offset:2px}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:46px;padding:9px 12px;border:1px solid #a7bac5;border-radius:8px;background:#fff}
 textarea{min-height:90px;resize:vertical}
 input[type=checkbox]{width:24px;height:24px;flex:none;margin:2px 0 0;accent-color:var(--main)}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
@@ -57,7 +57,7 @@ main{max-width:860px;margin:auto;padding:16px 16px calc(60px + env(safe-area-ins
 .err{outline:2px solid var(--bad);outline-offset:6px;border-radius:6px}
 .errmsg{color:var(--bad);font-weight:600}
 .chk{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
-.pad{border:1px solid #b9b0be;border-radius:8px;background:#fff;display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.pad{border:1px solid #a7bac5;border-radius:8px;background:#fff;display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 .pad.ro{touch-action:auto;cursor:default}
 .dot{width:46px;min-height:46px;padding:0;border-radius:50%;display:grid;place-items:center}
 .dot i{width:26px;height:26px;border-radius:50%}
@@ -75,13 +75,13 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .doc ol,.doc ul{margin:0;padding-left:1.5em;display:grid;gap:8px}
 .big{font-size:17px}
 dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 32px));color:var(--ink)}
-dialog::backdrop{background:#2a243099}
+dialog::backdrop{background:#22303a99}
 dialog form{display:grid;gap:14px}
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;z-index:20;max-width:90vw}
 #toast.bad{background:var(--bad)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 label.file{display:inline-flex;align-items:center;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
-label.file:focus-within{outline:3px solid #c98aa3}
+label.file:focus-within{outline:3px solid #8db4c6}
 #print{display:none}
 @media print{
  @page{size:A4;margin:14mm}
@@ -289,13 +289,13 @@ function infoEdit(c){show(bar('お客様情報を直す',()=>clientView(c)),h('m
 /* 手書き：線は拡大しても荒れない形で保存します */
 const NS='http://www.w3.org/2000/svg';
 const BG={
- sig:{w:600,h:180,s:'<path d="M30 145H570" stroke="#d5ced9"/>'},
- brow:{w:600,h:250,m:1,s:'<path d="M55 118C95 72 175 62 250 92C252 100 252 108 248 114C180 90 110 95 55 118Z" fill="#f1ecf2"/><path d="M80 182Q155 130 228 184Q155 214 80 182Z"/><circle cx="154" cy="176" r="19"/><path d="M80 164Q155 112 230 166"/>'},
- eye:{w:600,h:230,m:1,s:'<path d="M42 128Q145 38 254 134Q150 186 42 128Z"/><circle cx="148" cy="117" r="33"/><circle cx="148" cy="117" r="13" fill="#d9d2dd"/><path d="M42 100Q145 12 256 108"/><path d="M70 100L54 82M95 82L84 60M125 72L120 48M157 71L160 47M190 81L201 60M220 99L237 82"/>'},
+ sig:{w:600,h:180,s:'<path d="M30 145H570" stroke="#cbd9e0"/>'},
+ brow:{w:600,h:250,m:1,s:'<path d="M55 118C95 72 175 62 250 92C252 100 252 108 248 114C180 90 110 95 55 118Z" fill="#e8f1f5"/><path d="M80 182Q155 130 228 184Q155 214 80 182Z"/><circle cx="154" cy="176" r="19"/><path d="M80 164Q155 112 230 166"/>'},
+ eye:{w:600,h:230,m:1,s:'<path d="M42 128Q145 38 254 134Q150 186 42 128Z"/><circle cx="148" cy="117" r="33"/><circle cx="148" cy="117" r="13" fill="#cfdce3"/><path d="M42 100Q145 12 256 108"/><path d="M70 100L54 82M95 82L84 60M125 72L120 48M157 71L160 47M190 81L201 60M220 99L237 82"/>'},
  lip:{w:600,h:280,s:'<path d="M110 138C180 98 235 62 268 66C284 68 292 80 300 80C308 80 316 68 332 66C365 62 420 98 490 138C430 200 370 226 300 226C230 226 170 200 110 138Z"/><path d="M110 138C190 132 250 146 300 142C350 146 410 132 490 138"/>'}};
 function pad(strokes,kind,o={}){const b=BG[kind],el=document.createElementNS(NS,'svg');el.setAttribute('viewBox',`0 0 ${b.w} ${b.h}`);el.setAttribute('class','pad'+(o.ro?' ro':'')+(kind==='sig'?' sig':''));el.setAttribute('role','img');el.setAttribute('aria-label',kind==='sig'?'署名':AREAS[kind]+'のデザイン図');
- const g=`<g fill="none" stroke="${kind==='sig'?'#d5ced9':'#a99fae'}" stroke-width="2">${b.s}</g>`;
- el.innerHTML=g+(b.m?`<g transform="translate(600 0) scale(-1 1)">${g}</g>`:'')+(kind==='sig'?'':'<g fill="#6a6272" font-size="16"><text x="14" y="26">お客様の右</text><text x="506" y="26">お客様の左</text></g>');
+ const g=`<g fill="none" stroke="${kind==='sig'?'#cbd9e0':'#9fb0ba'}" stroke-width="2">${b.s}</g>`;
+ el.innerHTML=g+(b.m?`<g transform="translate(600 0) scale(-1 1)">${g}</g>`:'')+(kind==='sig'?'':'<g fill="#5a6973" font-size="16"><text x="14" y="26">お客様の右</text><text x="506" y="26">お客様の左</text></g>');
  const layer=document.createElementNS(NS,'g');el.append(layer);
  const pts=s=>{const p=s.p.length===2?[...s.p,s.p[0]+.1,s.p[1]]:s.p;return p.join(' ')};
  const add=s=>{const l=document.createElementNS(NS,'polyline');for(const[k,v]of Object.entries({fill:'none',stroke:s.c,'stroke-width':s.w,'stroke-linecap':'round','stroke-linejoin':'round',points:pts(s)}))l.setAttribute(k,v);layer.append(l);return l};
