@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-512.png">
-<title>アートメイク カルテ</title>
+<title>アートメイク宮崎 Brow カルテ</title>
 <style>
 :root{--bg:#eef5f8;--card:#fff;--ink:#22303a;--sub:#5a6973;--line:#d0dee5;--main:#2f6f8c;--soft:#e0eff5;--warn:#8a4b00;--warnbg:#fff1dc;--ok:#22643f;--okbg:#e4f3ea;--bad:#b3261e}
 *{box-sizing:border-box}
@@ -240,13 +240,13 @@ function setupView(){const a=pw('パスコードを決める（6文字以上）'
  show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();
   if(a.i.value.length<6)return er.textContent='6文字以上にしてください。';if(a.i.value!==b.i.value)return er.textContent='2つのパスコードが違います。';
   const raw=crypto.getRandomValues(new Uint8Array(32));const m=await makeMeta(a.i.value,raw);await write(['meta'],t=>t.objectStore('meta').put(m));navigator.storage?.persist?.();await enter(raw)}},
-  h('h1',{},'アートメイク カルテ'),h('p',{},'最初に、カルテを開くためのパスコードを決めます。'),
+  h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),h('p',{},'最初に、カルテを開くためのパスコードを決めます。'),
   h('p',{class:'warnbox'},'パスコードを忘れると、カルテは誰にも開けません。必ず別の場所に控えてください。'),a.el,b.el,er,h('button',{class:'main'},'はじめる'),importBtn())))}
 function lockView(msg){const a=pw('パスコード'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'開く');
  show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();if(bt.disabled)return;bt.disabled=true;er.textContent='';
   let raw;try{raw=await rawKey(a.i.value,await get('meta','key'))}catch(x){er.textContent='パスコードが違います。';a.i.value='';bt.disabled=false;return}
   try{await enter(raw)}catch(x){key=null;er.textContent='カルテを読み込めませんでした。バックアップから戻してください。';bt.disabled=false}}},
-  h('h1',{},'アートメイク カルテ'),msg&&h('p',{class:'big'},msg),a.el,er,bt)))}
+  h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),msg&&h('p',{class:'big'},msg),a.el,er,bt)))}
 /* ===== お客様一覧 ===== */
 const nameOf=c=>c.info.name||'（お名前 未入力）';
 const ageOf=c=>{const{by,bm,bd}=c.info;if(!by||!bm||!bd)return null;const d=new Date();let a=d.getFullYear()-by;if(d.getMonth()+1<bm||(d.getMonth()+1==bm&&d.getDate()<bd))a--;return a};
