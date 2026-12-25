@@ -82,6 +82,7 @@ dialog form{display:grid;gap:14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 label.file{display:inline-flex;align-items:center;min-height:46px;padding:8px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
 label.file:focus-within{outline:3px solid #8db4c6}
+.demo{background:var(--ink);color:#fff;text-align:center;padding:8px 14px;font-size:14px}
 #print{display:none}
 @media print{
  @page{size:A4;margin:14mm}
@@ -104,6 +105,8 @@ label.file:focus-within{outline:3px solid #8db4c6}
 <script>
 'use strict';
 /* ===== 文章と選択肢（同意書とアフターケアは「設定」画面からも直せます） ===== */
+/* お試し版：アドレスの最後に ?demo を付けて開くと、パスコードなし・見本入り・保存なしで試せる */
+const DEMO=new URLSearchParams(location.search).has('demo'),DBNAME=DEMO?'artmake-karte-demo':'artmake-karte-v1';
 const NAMES={brow:'眉',eye:'アイライン',lip:'リップ'};
 /* 選べる部位。アイライン・リップも扱うときは {brow:'眉',eye:'アイライン',lip:'リップ'} に戻す */
 const AREAS={brow:'眉'},KEYS=Object.keys(AREAS),ONE=KEYS.length===1;
@@ -192,7 +195,7 @@ const pw=(label,auto='current-password')=>{const i=h('input',{type:'password',au
 /* ===== 暗号化と保存（この端末の中だけ。外へは送りません） ===== */
 let db,key=null,clients=new Map(),S=null;
 const te=new TextEncoder(),td=new TextDecoder();
-const openDB=()=>new Promise((r,j)=>{const q=indexedDB.open('artmake-karte-v1',1);
+const openDB=()=>new Promise((r,j)=>{const q=indexedDB.open(DBNAME,1);
  q.onupgradeneeded=()=>['meta','records','photos'].forEach(n=>q.result.createObjectStore(n,{keyPath:'id'}));q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
 const rq=q=>new Promise((r,j)=>{q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
 const get=(s,id)=>rq(db.transaction(s).objectStore(s).get(id));
@@ -216,16 +219,31 @@ function flush(){clearTimeout(saveT);const run=async()=>{if(!key||!dirty.size)re
    const s=$('.saved');if(s&&!dirty.size)s.textContent='保存済み'}
   catch(e){ids.forEach(i=>dirty.add(i));toast('保存できませんでした。端末の空き容量を確認してください。',true);throw e}};
  const p=chain.then(run);chain=p.catch(()=>{});return p}
+/* お試し版の見本データ（開くたびに作り直す。本番の保存場所には触らない） */
+async function seedDemo(raw){const k=await imp(raw),d=today(),now=Date.now(),sg=[{c:'#1d1722',w:3.5,p:[70,120,110,70,150,125,200,60,260,120,330,80,420,115,520,95]}];
+ const qs=[...QS,...QA.brow],ans=Object.fromEntries(qs.map(q=>[q[0],{v:q[2]?.c?q[2].c[0]:'いいえ'}]));
+ ans.cancer={v:'はい',d:'乳がん・抗がん剤治療中（最後は12月1日、次は1月上旬）'};ans.med={v:'はい',d:'吐き気止め'};
+ const items=[...lines(DEF.consent.common),...lines(DEF.consent.brow)];
+ const a={id:uid(),created:now,updated:now,memo:'見本のお客様です。自由に押して試してください。',info:{name:'見本 花子',kana:'ミホン ハナコ',by:1968,bm:4,bd:15,tel:'000-0000-0000',addr:'宮崎県（見本）',emg:'見本 太郎（夫）000-0000-0001'},
+  monshins:[{id:uid(),date:d,areas:['brow'],reasons:[REASONS[0]],hosp:'見本病院 乳腺外科',wish:'自然な形にしたい',ans,qs,sig:sg,done:true}],
+  consents:[{id:uid(),date:d,areas:['brow'],items,ok:items.map((_,i)=>i),sig:sg,minor:false,done:true,name:'見本 花子',sns:'いいえ',staff:'見本 看護師'}],
+  visits:[{id:uid(),created:now,date:d,areas:['brow'],count:'1回目',doctor:'見本 医師',staff:'見本 看護師',lic:'看護師',order:'診察のうえ施術可。',cond:'良好',tech:{brow:[TECH.brow[0]]},
+   draw:{brow:[{c:'#5a3a2c',w:3,p:[70,108,110,88,160,78,210,82,245,100]},{c:'#5a3a2c',w:3,p:[530,108,490,88,440,78,390,82,355,100]},{c:'#c2304a',w:1.5,p:[245,100,262,112]},{c:'#c2304a',w:1.5,p:[355,100,338,112]}]},
+   pig:[{area:'眉',name:'見本ブラウン',mix:'ブラウン3：グレー1',lot:'L-0001'}],needle:'1RL',nlot:'N-0001',machine:'マシン',anes:'表面麻酔クリーム',anesT:'13:00〜13:20',start:'13:30',end:'15:00',react:'赤みが少しあり。出血なし。',note:'眉尻を少し長めに。次回は色の定着を確認。',photos:[]}]};
+ const b={id:uid(),created:now,updated:now-1000,memo:'',info:{name:'見本 幸子',kana:'ミホン サチコ'},monshins:[],consents:[],visits:[]};
+ const out=[];for(const c of[a,b])out.push({id:c.id,...await encO(k,c)});await write(['records'],t=>out.forEach(o=>t.objectStore('records').put(o)))}
 /* ===== 画面の切りかえとロック ===== */
 let urls=[],lastAct=Date.now(),customer=false,returnTo=null;
-function show(...n){urls.forEach(URL.revokeObjectURL);urls=[];$('#toast').hidden=true;app.replaceChildren(...n);scrollTo(0,0)}
+function show(...n){urls.forEach(URL.revokeObjectURL);urls=[];$('#toast').hidden=true;app.replaceChildren(...(DEMO?[h('div',{class:'demo'},'お試し版です。入力した内容は保存されません。本物のお客様の情報は入れないでください。')]:[]),...n);scrollTo(0,0)}
 /* 記入し直したら赤い枠を消す */
 ['input','click','pointerup'].forEach(e=>app.addEventListener(e,x=>{if(x.target.closest('input,textarea,select,button,svg'))x.target.closest('.err')?.classList.remove('err')}));
 const bar=(title,back,...r)=>h('header',{class:'top'},h('div',{},back&&h('button',{class:'plain',onclick:back},'← 戻る'),h('h1',{},title),h('span',{class:'saved','aria-live':'polite'}),r));
 async function lock(msg){try{await flush()}catch(e){return}
+ if(DEMO){const id=returnTo;returnTo=null;customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));
+  return show(h('div',{class:'lock'},h('div',{class:'card'},h('h1',{},'お試し版'),msg&&h('p',{class:'big'},msg),h('p',{},'本番では、ここで画面がロックされ、パスコードを入れるまで開けません。'),h('button',{class:'main',onclick:()=>{const c=id&&clients.get(id);c?clientView(c):listView()}},'スタッフの画面に戻る'))))}
  key=null;clients=new Map();S=null;customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));$('#print').replaceChildren();lockView(msg)}
 ['pointerdown','keydown','scroll'].forEach(e=>addEventListener(e,()=>lastAct=Date.now(),{passive:true}));
-const idle=()=>{if(key&&S&&Date.now()-lastAct>S.lockMin*60000)lock('しばらく操作がなかったため、画面をロックしました。')};
+const idle=()=>{if(!DEMO&&key&&S&&Date.now()-lastAct>S.lockMin*60000)lock('しばらく操作がなかったため、画面をロックしました。')};
 setInterval(idle,15000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});else idle()});
 addEventListener('pagehide',()=>flush().catch(()=>{}));
@@ -259,8 +277,8 @@ function listView(){const box=h('div',{style:'display:grid;gap:8px'}),s=h('input
   box.replaceChildren(...r.map(c=>{const v=visitsOf(c)[0],f=flags(c).length;return h('button',{class:'client',onclick:()=>clientView(c)},h('span',{class:'grow'},h('b',{},nameOf(c)),h('br'),h('span',{class:'sub'},v?`最終施術 ${jd(v.date)}　${areaNames(v.areas)}`:'施術記録なし')),
    !lastM(c)?h('span',{class:'tag'},'問診 未完了'):f?h('span',{class:'tag w'},`要確認 ${f}`):null)}));
   if(!r.length)box.append(h('p',{class:'sub'},clients.size?'見つかりませんでした。':'まだ登録がありません。「新しいお客様」から始めてください。'))};draw();
- const old=clients.size&&Date.now()-S.lastBackup>7*864e5;
- show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),h('button',{class:'plain',onclick:()=>lock()},'ロック')),
+ const old=!DEMO&&clients.size&&Date.now()-S.lastBackup>7*864e5;
+ show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),!DEMO&&h('button',{class:'plain',onclick:()=>lock()},'ロック')),
  h('main',{},old&&h('div',{class:'warnbox row'},h('span',{class:'grow'},S.lastBackup?`最後のバックアップは ${new Date(S.lastBackup).toLocaleDateString('ja-JP')} です。`:'まだバックアップがありません。端末が壊れるとカルテは戻せません。'),h('button',{onclick:backup},'バックアップ')),
  h('button',{class:'main',onclick:()=>{const c={id:uid(),created:Date.now(),updated:Date.now(),info:{},monshins:[],consents:[],visits:[],memo:''};clients.set(c.id,c);touch(c);clientView(c)}},'＋ 新しいお客様'),s,box))}
 /* ===== お客様のページ ===== */
@@ -409,17 +427,18 @@ function settingsView(){const lk=h('select',{onchange:e=>{S.lockMin=+e.target.va
  const ct=txt(S.consent,'同意書の文章'),at=txt(S.after,'アフターケアの文章');[ct,at].forEach(x=>x.querySelector('textarea').style.minHeight='300px');
  ct.append(h('p',{class:'sub'},'直しても、署名済みの同意書は変わりません。'));
  show(bar('設定',listView),h('main',{},h('div',{class:'card'},h('h2',{},'お店の情報'),field(S,S,'clinic','お店・医院の名前'),field(S,S,'tel','電話番号','tel'),h('div',{class:'g2'},field(S,S,'doctors','医師の名前（1行に1人）','area'),field(S,S,'staff','施術者の名前（1行に1人）','area'))),
- h('div',{class:'card'},h('h2',{},'バックアップ'),h('p',{},'カルテはこの端末の中だけにあります。故障や紛失に備えて、週に1回は書き出してください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'バックアップを書き出す'),importBtn())),
- h('div',{class:'card'},h('h2',{},'ロック'),h('label',{class:'f'},h('span',{},'操作がないときにロックするまで'),lk),h('div',{},h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=pw('新しいパスコード（6文字以上）','new-password'),c=pw('新しいパスコードをもう一度','new-password');if(!await dlg('パスコードを変える',h('div',{class:'f'},a.el,b.el,c.el),'変える'))return;
+ !DEMO&&h('div',{class:'card'},h('h2',{},'バックアップ'),h('p',{},'カルテはこの端末の中だけにあります。故障や紛失に備えて、週に1回は書き出してください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'バックアップを書き出す'),importBtn())),
+ !DEMO&&h('div',{class:'card'},h('h2',{},'ロック'),h('label',{class:'f'},h('span',{},'操作がないときにロックするまで'),lk),h('div',{},h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=pw('新しいパスコード（6文字以上）','new-password'),c=pw('新しいパスコードをもう一度','new-password');if(!await dlg('パスコードを変える',h('div',{class:'f'},a.el,b.el,c.el),'変える'))return;
   if(b.i.value.length<6||b.i.value!==c.i.value)return toast('新しいパスコードが短いか、2つが違います。変えていません。',true);try{const raw=await rawKey(a.i.value,await get('meta','key')),m=await makeMeta(b.i.value,raw);await write(['meta'],t=>t.objectStore('meta').put(m));toast('パスコードを変えました')}catch(e){toast('今のパスコードが違います。変えていません。',true)}}},'パスコードを変える'))),ct,at))}
 /* ===== 開始 ===== */
 async function start(){
  if(!window.crypto?.subtle||!window.indexedDB)return show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'この開き方ではカルテを安全に保存できません。https:// で始まるアドレスから開いてください。'))));
+ if(DEMO){await new Promise(r=>{const q=indexedDB.deleteDatabase(DBNAME);q.onsuccess=q.onerror=q.onblocked=r});db=await openDB();const raw=crypto.getRandomValues(new Uint8Array(32));await seedDemo(raw);return enter(raw)}
  db=await openDB();(await get('meta','key'))?lockView():setupView()}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 const boot=()=>start().catch(()=>show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'カルテを開けませんでした。プライベートブラウズではない画面で開いてください。')))));
 /* 2つの画面で同時に開くと上書きし合うため、1つだけにします */
-if(navigator.locks)navigator.locks.request('artmake-karte',{ifAvailable:true},l=>{if(l){boot();return new Promise(()=>{})}show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'カルテは別の画面で開いています。そちらを閉じてから、もう一度開いてください。'),h('button',{class:'main',onclick:()=>location.reload()},'もう一度開く'))))});else boot();
+if(navigator.locks)navigator.locks.request(DBNAME,{ifAvailable:true},l=>{if(l){boot();return new Promise(()=>{})}show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'カルテは別の画面で開いています。そちらを閉じてから、もう一度開いてください。'),h('button',{class:'main',onclick:()=>location.reload()},'もう一度開く'))))});else boot();
 </script>
 </body>
 </html>
