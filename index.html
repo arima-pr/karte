@@ -117,6 +117,19 @@ label.file:focus-within{outline:3px solid #8db4c6}
  #print .pad{width:90mm;break-inside:avoid}#print .pad.sig{width:70mm}
  #print li{break-inside:avoid}
  #print .pb{break-before:page}
+ /* 同意書だけの印刷は、少ない枚数で収まるように詰める */
+ #print .cs{font-size:9pt;line-height:1.4;margin:0}
+ #print .cs h1{font-size:13pt;margin-bottom:1mm}
+ #print .cs h3{font-size:9.5pt;margin:1.6mm 0 .6mm}
+ #print .cs .sub{font-size:8.5pt}
+ #print .cs>div,#print .cs .keep,#print .cs .doc ul,#print .cs .doc ol{display:block!important}
+ #print .cs>div>*,#print .cs .keep>*{margin-top:1.8mm}
+ #print .cs .keep,#print .cs .sg{break-inside:avoid}
+ #print .cs li{margin-bottom:.4mm}
+ #print .cs .doc ul.short{columns:2;column-gap:6mm}
+ #print .cs .doc p[style]{margin:2mm 0 1mm!important;padding-bottom:.5mm!important}
+ #print .cs dl{gap:.6mm 4mm}
+ #print .cs .pad.sig{width:55mm}
 }
 </style>
 </head>
@@ -732,14 +745,14 @@ function tabConsent(c){const nw=h('div',{class:'card'},h('h2',{},'新しい同�
   :h('button',{class:'danger',onclick:async()=>{if(!await dlg('同意の取り消しを記録する',h('p',{},'お客様から、SNS掲載の同意を取り消す連絡があったときに記録します。今日の日付で残ります。'),'記録する'))return;x.revoked=today();touch(c);clientView(c,'consent')}},'同意の取り消しを記録する'))));
  return wrap(nw,sn,(sd.length||dn.length)?h('h2',{style:'margin:8px 0 0'},'署名済みの同意書'):null,sd,dn.map((x,i)=>h('details',{class:'card',open:i===0},h('summary',{},h('b',{},`施術の同意書 ${jd(x.date)}（${x.kind?KIND[x.kind]+'・':''}${areaNames(x.areas)}）`),h('span',{class:'tag t o'},'署名済み')),consentRead(x),h('div',{},pdfBtn(x)))))}
 /* 説明書の表示。「◆」の行を部位の名前に、「■」の行を見出しに、ほかの行を箇条書きにする */
-function infoDoc(a){const o=[];let ul;for(const t of a||[]){if(t[0]==='◆'){ul=null;o.push(h('p',{style:'font-weight:700;font-size:1.15em;border-bottom:2px solid var(--line);margin:18px 0 6px;padding-bottom:4px'},t.slice(1).trim()))}else if(t[0]==='■'){ul=null;o.push(h('h3',{},t.slice(1).trim()))}else{if(!ul)o.push(ul=h('ul',{}));ul.append(h('li',{},t))}}return o}
+function infoDoc(a){const o=[];let ul;for(const t of a||[]){if(t[0]==='◆'){ul=null;o.push(h('p',{style:'font-weight:700;font-size:1.15em;border-bottom:2px solid var(--line);margin:18px 0 6px;padding-bottom:4px'},t.slice(1).trim()))}else if(t[0]==='■'){ul=null;o.push(h('h3',{},t.slice(1).trim()))}else{if(!ul)o.push(ul=h('ul',{}));ul.append(h('li',{},t))}}for(const u of o)if(u.tagName==='UL'&&u.children.length>4&&u.textContent.length/u.children.length<24)u.className='short';return o}
 /* 同意書1枚だけの印刷・PDF。問診や施術記録は入れない */
-const pdfBtn=(x,sns)=>h('button',{type:'button',onclick:()=>doPrint(h('section',{},h('h1',{},`${sns?'SNS掲載の同意書':'施術の同意書'}　${x.name} 様`),h('p',{},[S.clinic,jd(x.date),!sns&&areaNames(x.areas)].filter(Boolean).join('　／　')),sns?snsRead(x):consentRead(x)))},'この同意書を印刷・PDF');
-function consentRead(x){return wrap(x.info?.length&&h('div',{class:'doc'},h('p',{class:'sub'},'説明書'),infoDoc(x.info)),h('div',{class:'doc'},x.info?.length&&h('p',{class:'sub'},'同意した項目'),h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用（前の確認）':x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns}),h('div',{},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{},h('p',{class:'sub'},`保護者のご署名（${x.gname}）`),sig(x.gsig)))}
+const pdfBtn=(x,sns)=>h('button',{type:'button',onclick:()=>doPrint(h('section',{class:'cs'},h('h1',{},`${sns?'SNS掲載の同意書':'施術の同意書'}　${x.name} 様`),h('p',{},[S.clinic,jd(x.date),!sns&&areaNames(x.areas)].filter(Boolean).join('　／　')),sns?snsRead(x):consentRead(x)))},'この同意書を印刷・PDF');
+function consentRead(x){return wrap(x.info?.length&&h('div',{class:'doc'},h('p',{class:'sub'},'説明書'),infoDoc(x.info)),h('div',{class:'keep',style:'display:grid;gap:16px'},h('div',{class:'doc'},x.info?.length&&h('p',{class:'sub'},'同意した項目'),h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用（前の確認）':x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns}),h('div',{class:'sg'},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{class:'sg'},h('p',{class:'sub'},`保護者のご署名（${x.gname}）`),sig(x.gsig))))}
 function snsRead(x){const d=x.doc;return wrap(x.revoked&&h('p',{class:'warnbox'},`${jd(x.revoked)} に、同意の取り消しの連絡がありました。掲載しないでください。`),
  dl({'掲載する媒体':x.media.join('、'),'掲載してよいもの':h('ul',{style:'margin:0;padding-left:1.2em'},x.items.map(t=>h('li',{},t))),'掲載しないもの':h('ul',{style:'margin:0;padding-left:1.2em'},d.items.filter(t=>!x.items.includes(t)).map(t=>h('li',{},t)))}),
  h('details',{},h('summary',{},'同意書の全文'),h('div',{class:'doc'},h('p',{},d.lead),h('h3',{},'1．掲載の目的'),h('p',{},d.purpose),h('h3',{},'2．掲載する媒体'),h('p',{},d.mediaLead),h('p',{},d.mediaNote),h('h3',{},'3．掲載する情報・写真等'),h('p',{},d.itemsLead),h('p',{},d.itemsNote),h('h3',{},'4．個人情報・プライバシーへの配慮'),h('ul',{},d.privacy.map(t=>h('li',{},t))),h('h3',{},'5．任意性・施術への影響'),h('ul',{},d.free.map(t=>h('li',{},t))),h('h3',{},'6．同意の撤回・掲載停止について'),h('p',{},d.revoke),h('h3',{},'7．同意内容の確認'),h('p',{},d.confirm))),
- h('div',{},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{},h('p',{class:'sub'},`保護者のご署名（${x.gname}）`),sig(x.gsig)))}
+ h('div',{class:'sg'},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{class:'sg'},h('p',{class:'sub'},`保護者のご署名（${x.gname}）`),sig(x.gsig)))}
 function snsForm(c,x){customer=true;x.name=c.info.name;const d=x.doc,acks=[...d.privacy,...d.free];
  const box=(a,t)=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:a.includes(t),onchange:()=>{toggle(a,t);touch(c)}}),h('span',{},t));
  const ack=(t,i)=>h('label',{class:'chk','data-k':'a'+i},h('input',{type:'checkbox',checked:x.ok.includes(i),onchange:()=>{toggle(x.ok,i);touch(c)}}),h('span',{},t));
