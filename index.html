@@ -151,6 +151,7 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .doc h3{margin:14px 0 6px}.doc h3:first-child{margin-top:0}
 .doc ol,.doc ul{margin:0;padding-left:1.5em;display:grid;gap:8px}
 .big{font-size:17px}
+.rc{font-size:22px;font-weight:700;letter-spacing:.03em;text-align:center;margin:4px 0;user-select:text;-webkit-user-select:text}
 dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 32px));color:var(--ink)}
 dialog::backdrop{background:#22303a99}
 dialog form{display:grid;gap:14px}
@@ -507,7 +508,7 @@ function dlg(title,body,ok='OK',cancel='やめる',danger){return new Promise(r=
  d.addEventListener('close',()=>{d.remove();r(d.returnValue==='ok')});document.body.append(d);d.showModal()})}
 const pw=(label,auto='current-password')=>{const i=h('input',{type:'password',autocomplete:auto});return{i,el:h('label',{class:'f'},h('span',{},label),i)}};
 /* ===== 暗号化と保存（この端末の中。ほかの端末とそろえるときだけ、暗号化したまま置き場へ送ります） ===== */
-let db,key=null,clients=new Map(),S=null,SY=null;
+let db,key=null,clients=new Map(),S=null,SY=null,RK=true; /* RK＝再設定用の番号が作ってあるか */
 const te=new TextEncoder(),td=new TextDecoder();
 const openDB=()=>new Promise((r,j)=>{const q=indexedDB.open(DBNAME,1);
  q.onupgradeneeded=()=>['meta','records','photos'].forEach(n=>q.result.createObjectStore(n,{keyPath:'id'}));q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
@@ -524,6 +525,52 @@ const decO=async(k,o)=>JSON.parse(td.decode(await decB(k,o)));
 const imp=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
 async function makeMeta(pass,raw){const salt=crypto.getRandomValues(new Uint8Array(16));return{id:'key',salt,...await encB(await derive(pass,salt),raw)}}
 const rawKey=async(pass,m)=>decB(await derive(pass,m.salt),m);
+/* 再設定用の番号（20けた）。カルテの鍵を、番号でも開けられる形にしてもう1つ持つ。番号そのものは、どこにも残さない */
+const RC=20,digits=t=>t.normalize('NFKC').replace(/\D/g,'');
+const newRc=()=>{let o='';while(o.length<RC)for(const x of crypto.getRandomValues(new Uint8Array(32)))if(x<250&&o.length<RC)o+=x%10;return o};
+const showRc=c=>c.match(/.{4}/g).join('-');
+async function makeRk(code,raw){const{id,...k}=await makeMeta('saisettei|'+code,raw);return{...k,at:today()}}
+const rcKey=async(code,m)=>{if(!m.rk||code.length!==RC)throw 0;return rawKey('saisettei|'+code,m.rk)};
+/* つなぐとき・控えから戻すときは、パスコードのかわりに番号でも開ける */
+const rawAny=async(t,m)=>{try{return await rawKey(t,m)}catch(e){return rcKey(digits(t),m)}};
+/* いちばん新しい鍵の情報（ほかの端末で変えたあとかもしれないので、置き場を先に見る） */
+const goneOk=e=>{if(errOf(e)!=='gone')throw e;return null};
+async function freshMeta(){if(SY){const d=await api('GET','/meta',null,CR,15000).then(x=>x.json()).catch(goneOk);if(d&&d.mver>SY.mver){const m=unpack(JSON.parse(d.meta));SY.mver=d.mver;await write(['meta'],t=>{t.objectStore('meta').put(m);t.objectStore('meta').put(SY)});RK=!!m.rk}}return get('meta','key')}
+async function putMeta(m){if(SY){const d=await api('PUT','/meta',JSON.stringify({meta:packed(m)})).then(x=>x.json()).catch(goneOk);if(d)SY.mver=d.mver}
+ await write(['meta'],t=>{t.objectStore('meta').put(m);if(SY)t.objectStore('meta').put(SY)});RK=!!m.rk}
+const NET='置き場につながらないため、変えていません。インターネットにつながっているときに変えてください。';
+const metaErr=e=>e?.status!=null?NET:'変えられませんでした。もう一度お試しください。';
+/* 番号を見せる画面。番号はこのときしか出ない */
+function rcDlg(code){const n=showRc(code),text=`カルテの再設定用の番号\n\n${n}\n\n作った日：${jd(today())}\nパスコードを忘れたときに、カルテの最初の画面の「パスコードを忘れたとき」に入れます。\nこの番号は、人に見せないでください。`;
+ const sb=h('button',{type:'button',onclick:()=>send()},'自分のGmailへ送る'),send=async()=>{if(matchMedia('(pointer:coarse)').matches&&navigator.share){try{await navigator.share({text})}catch(e){if(e.name!=='AbortError')sb.textContent='送れませんでした（コピーを使ってください）'}}
+  else h('a',{href:'mailto:?subject='+encodeURIComponent('カルテの再設定用の番号')+'&body='+encodeURIComponent(text.replace(/\n/g,'\r\n'))}).click()};
+ const cp=h('button',{type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(text);cp.textContent='コピーしました'}catch(e){cp.textContent='コピーできませんでした'}}},'番号をコピー');
+ const p=dlg('再設定用の番号',h('div',{class:'f'},h('p',{},'パスコードを忘れたときに使う番号です。自分のGmailに送って、残しておいてください。'),h('p',{class:'rc'},n),
+  h('p',{class:'warnbox'},'この番号は、今しか出ません。'),h('div',{class:'row'},sb,cp),
+  matchMedia('(pointer:coarse)').matches&&h('p',{class:'sub'},'押すと送り先を選ぶ画面が出ます。Gmailを選び、宛先に自分のアドレスを入れてください。')),'保存しました',null);document.querySelector('dialog:last-of-type').addEventListener('cancel',e=>e.preventDefault());return p}
+/* パスコードを忘れたとき：番号を入れて、新しいパスコードを決める */
+function forgotView(){const cd=h('input',{type:'text',inputmode:'numeric',autocomplete:'off',placeholder:'0000-0000-0000-0000-0000'}),a=pw('新しいパスコード（6文字以上）','new-password'),b=pw('新しいパスコードをもう一度','new-password'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'パスコードを決め直す');
+ show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();if(bt.disabled)return;er.textContent='';const code=digits(cd.value),fail=m=>{er.textContent=m;bt.disabled=false};
+  if(code.length!==RC)return fail(`番号は${RC}けたです。`);if(a.i.value.length<6)return fail('6文字以上にしてください。');if(a.i.value!==b.i.value)return fail('2つのパスコードが違います。');
+  bt.disabled=true;let m,raw;try{m=await freshMeta()}catch(x){return fail(NET)}
+  if(!m.rk)return fail('このカルテには、再設定用の番号がまだ作られていません。');
+  try{raw=await rcKey(code,m)}catch(x){return fail('番号が違います。作り直したことがあるときは、いちばん新しい番号を入れてください。')}
+  try{await putMeta({...await makeMeta(a.i.value,raw),rk:m.rk})}catch(x){return fail(metaErr(x))}
+  try{await enter(raw);toast('パスコードを決め直しました')}catch(x){key=null;fail('カルテを読み込めませんでした。もう一度お試しください。')}}},
+  h('h1',{},'パスコードを忘れたとき'),h('p',{},'再設定用の番号を入れて、新しいパスコードを決めます。カルテはそのまま残ります。'),h('p',{class:'sub'},'番号は、Gmailで「カルテの再設定用の番号」とさがしてください。'),
+  h('label',{class:'f'},h('span',{},'再設定用の番号'),cd),a.el,b.el,er,bt,h('button',{type:'button',class:'plain',onclick:()=>lockView()},'← 戻る'))))}
+/* 設定：番号を作る・作り直す */
+async function rcMake(again){const a=pw('今のパスコード');
+ if(!await dlg(again?'番号を作り直す':'番号を作る',h('div',{class:'f'},h('p',{},again?'新しい番号を作ると、前の番号は使えなくなります。':'パスコードを忘れたときに使う番号を作ります。'),a.el),'作る'))return;
+ let m,raw;try{m=await freshMeta()}catch(e){return toast(NET,true)}
+ try{raw=await rawKey(a.i.value,m)}catch(e){return toast('今のパスコードが違います。変えていません。',true)}
+ const code=newRc();try{await putMeta({...m,rk:await makeRk(code,raw)})}catch(e){return toast(metaErr(e),true)}
+ await rcDlg(code)}
+function rcCard(){const st=h('p',{}),bt=h('button',{onclick:async()=>{await rcMake(bt.dataset.on);draw()}});
+ const draw=async()=>{const k=(await get('meta','key'))?.rk;st.textContent=k?`作ってあります（${jd(k.at)}）。番号が分からなくなったら、作り直してください。`:'まだ作っていません。パスコードを忘れると、カルテを開けなくなります。';bt.textContent=k?'番号を作り直す':'番号を作る';bt.dataset.on=k?'1':''};draw();
+ return h('div',{class:'f'},h('h3',{},'再設定用の番号'),st,h('div',{},bt))}
+/* 番号をまだ作っていない端末だけに出す。作ったら出さない */
+const rcNote=()=>h('div',{class:'keep'},h('span',{},'パスコードを忘れたときの番号が、まだありません'),h('button',{onclick:async()=>{await rcMake();if(RK&&onList)listView()}},'作る'));
 const dirty=new Set();let saveT,chain=Promise.resolve();
 function mark(id){dirty.add(id);if(id==='settings'&&S)S.updated=Date.now();const s=$('.saved');if(s)s.textContent='保存中…';clearTimeout(saveT);saveT=setTimeout(()=>flush().catch(()=>{}),500)}
 const touch=c=>{c.updated=Date.now();mark(c.id)};
@@ -610,9 +657,11 @@ async function fetchPhotos(){if(!SY||fetching)return;fetching=true;
  catch(e){}finally{fetching=false}}
 /* ほかの端末でパスコードが変わっていたら、この端末の鍵も入れ替える */
 async function checkMeta(){if(!SY)return;try{const d=await(await api('GET','/meta')).json();if(!SY||d.mver<=SY.mver)return;
-  SY.mver=d.mver;await write(['meta'],t=>{t.objectStore('meta').put(unpack(JSON.parse(d.meta)));t.objectStore('meta').put(SY)});
+  const m=unpack(JSON.parse(d.meta)),o=await get('meta','key');SY.mver=d.mver;await write(['meta'],t=>{t.objectStore('meta').put(m);t.objectStore('meta').put(SY)});{const was=RK;RK=!!m.rk;if(was!==RK&&onList)listView()}if(o&&b64(o.salt)===b64(m.salt))return;
   dlg('パスコードが変わりました',h('p',{},'ほかの端末でパスコードが変わりました。次からは、新しいパスコードで開いてください。'),'OK',null)}catch(e){}}
-async function startSync(){const code=newCode(),c=await creds(code);
+async function startSync(){/* 2台目で押すと別の置き場ができてしまうので、先に確かめる */
+ if(!await dlg('この端末のカルテを預けますか',h('p',{},'押すのは、最初の1台だけです。ほかの端末でもう預けているときは、「やめる」を押してください。預けたあとは、書いたものが自動で入ります。'),'預ける'))return;
+ const code=newCode(),c=await creds(code);
  try{await flush();await api('PUT','',JSON.stringify({meta:packed(await get('meta','key'))}),c)}
  catch(e){return toast(e.status===403?'置き場がいっぱいで、預けられませんでした。':'置き場につながりませんでした。インターネットを確認してください。',true)}
  CR=c;syncErr='';SY={id:'sync',code,seq:0,mver:1,out:{},rev:{}};
@@ -630,12 +679,12 @@ function syncCard(){if(!SYNC_URL)return null;const t='ほかの端末でも使�
   h('p',{class:'big',style:'font-weight:700;letter-spacing:.06em'},showCode(SY.code)),
   h('p',{class:'warnbox'},'合言葉は、人に見せたり送ったりしないでください。'),
   h('div',{class:'row'},h('button',{onclick:async()=>{await push();listView()}},'今すぐそろえる'),h('button',{class:'danger',onclick:stopSync},'つながりを切る')))}
-function joinView(){const cd=h('input',{type:'text',autocomplete:'off',autocapitalize:'characters',spellcheck:'false',placeholder:'XXXX-XXXX-XXXX-XXXX'}),a=pw('パスコード（もとの端末と同じもの）'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'つなぐ');
+function joinView(){const cd=h('input',{type:'text',autocomplete:'off',autocapitalize:'characters',spellcheck:'false',placeholder:'XXXX-XXXX-XXXX-XXXX'}),a=pw('パスコード（忘れたときは、再設定用の番号）'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'つなぐ');
  show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();if(bt.disabled)return;er.textContent='';
   const code=cd.value.normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g,'');if(code.length!==16)return er.textContent='合言葉は16文字です。';
   bt.disabled=true;const fail=m=>{er.textContent=m;bt.disabled=false};let c=await creds(code),d,m,raw;
   try{d=await(await api('GET','/meta',null,c)).json();m=unpack(JSON.parse(d.meta))}catch(x){return fail(x.status?'合言葉が違います。':'置き場につながりませんでした。インターネットを確認してください。')}
-  try{raw=await rawKey(a.i.value,m)}catch(x){a.i.value='';return fail('パスコードが違います。')}
+  try{raw=await rawAny(a.i.value,m)}catch(x){a.i.value='';return fail('パスコードが違います。')}
   bt.textContent='カルテを受け取っています…';CR=c;syncErr='';SY={id:'sync',code,seq:0,mver:d.mver,out:{},rev:{}};
   try{await write(['meta'],t=>{t.objectStore('meta').put(m);t.objectStore('meta').put(SY)});navigator.storage?.persist?.();await enter(raw)}catch(x){fail('つなげませんでした。もう一度お試しください。')}}},
   h('h1',{},'ほかの端末のカルテにつなぐ'),h('p',{},'もとの端末の「設定」に出ている合言葉と、もとの端末のパスコードを入れてください。'),
@@ -658,7 +707,7 @@ setInterval(idle,15000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});else idle()});
 addEventListener('pagehide',()=>flush().catch(()=>{}));
 
-async function enter(raw){key=await imp(raw);clients=new Map();S=null;
+async function enter(raw){key=await imp(raw);clients=new Map();S=null;RK=!!(await get('meta','key'))?.rk;
  for(const r of await all('records')){const o=await decO(key,r);if(r.id==='settings')S=o;else clients.set(r.id,o)}
  /* 文章の版が古い端末は、新しい形にそろえる */
  const[ns,old]=fixS(S);S=ns;if(DEMO&&!S.places)S.places='見本クリニック A\n見本クリニック B';if(old)mark('settings');
@@ -668,9 +717,9 @@ async function enter(raw){key=await imp(raw);clients=new Map();S=null;
 function setupView(){const a=pw('パスコードを決める（6文字以上）','new-password'),b=pw('もう一度入力','new-password'),er=h('p',{class:'errmsg',role:'alert'});
  show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();
   if(a.i.value.length<6)return er.textContent='6文字以上にしてください。';if(a.i.value!==b.i.value)return er.textContent='2つのパスコードが違います。';
-  const raw=crypto.getRandomValues(new Uint8Array(32));const m=await makeMeta(a.i.value,raw);await write(['meta'],t=>t.objectStore('meta').put(m));navigator.storage?.persist?.();await enter(raw)}},
+  const raw=crypto.getRandomValues(new Uint8Array(32));const code=newRc(),m={...await makeMeta(a.i.value,raw),rk:await makeRk(code,raw)};await write(['meta'],t=>t.objectStore('meta').put(m));navigator.storage?.persist?.();await enter(raw);rcDlg(code)}},
   h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),h('p',{},'最初に、カルテを開くためのパスコードを決めます。'),
-  h('p',{class:'warnbox'},'パスコードを忘れると、カルテは誰にも開けません。必ず別の場所に控えてください。'),a.el,b.el,er,h('button',{class:'main'},'はじめる'),importBtn(),SYNC_URL&&h('button',{type:'button',onclick:joinView},'ほかの端末のカルテにつなぐ'))))}
+  h('p',{class:'warnbox'},'次の画面に、パスコードを忘れたときの「再設定用の番号」が出ます。パスコードと番号の両方をなくすと、カルテは誰にも開けません。'),a.el,b.el,er,h('button',{class:'main'},'はじめる'),importBtn(),SYNC_URL&&h('button',{type:'button',onclick:joinView},'ほかの端末のカルテにつなぐ'))))}
 function lockView(msg){const a=pw('パスコード'),er=h('p',{class:'errmsg',role:'alert'}),bt=h('button',{class:'main'},'開く');
  show(h('div',{class:'lock'},h('form',{class:'card',onsubmit:async e=>{e.preventDefault();if(bt.disabled)return;bt.disabled=true;er.textContent='';
   let raw;try{raw=await rawKey(a.i.value,await get('meta','key'))}catch(x){
@@ -678,7 +727,7 @@ function lockView(msg){const a=pw('パスコード'),er=h('p',{class:'errmsg',ro
    try{if(!SY)throw 0;const d=await(await api('GET','/meta',null,CR,6000)).json();if(d.mver<=SY.mver)throw 0;const m=unpack(JSON.parse(d.meta));raw=await rawKey(a.i.value,m);SY.mver=d.mver;await write(['meta'],t=>{t.objectStore('meta').put(m);t.objectStore('meta').put(SY)})}
    catch(y){er.textContent='パスコードが違います。';a.i.value='';bt.disabled=false;return}}
   try{await enter(raw)}catch(x){key=null;er.textContent='カルテを読み込めませんでした。控えから戻してください。';bt.disabled=false}}},
-  h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),msg&&h('p',{class:'big'},msg),a.el,er,bt)))}
+  h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),msg&&h('p',{class:'big'},msg),a.el,er,bt,h('button',{type:'button',class:'plain',onclick:forgotView},'パスコードを忘れたとき'))))}
 /* ===== お客様一覧 ===== */
 /* お客様のページの見出し：お名前＋様、フリガナ、生年月日（同じお名前の方の取り違え防止） */
 const who=(c,page)=>h('span',{class:'who'},page&&h('i',{},page),page&&h('br'),h('b',{class:c.info.name?'':'no'},nameOf(c)),c.info.name&&h('span',{},'様'),h('small',{},[c.info.kana,birth(c)].filter(Boolean).map(t=>h('span',{},t))));
@@ -701,8 +750,8 @@ async function erase(c){clients.delete(c.id);dirty.delete(c.id);
 const findable=c=>['name','kana','tel'].some(k=>(c.info[k]||'').trim());
 const norm=t=>(t||'').normalize('NFKC').toLowerCase().replace(/[\u3041-\u3096]/g,x=>String.fromCharCode(x.charCodeAt(0)+96)).replace(/(\d)ー(?=\d)/g,'$1').replace(/[\s\-\u2010-\u2015\u2212]/g,'').replace(/./gsu,x=>SAME[x]||x);
 const words=q=>q.normalize('NFKC').split(/\s+/).map(norm).filter(Boolean),hit=(c,ks)=>{const t=norm([c.info.name,c.info.kana,c.info.tel].join('|'));return ks.every(w=>t.includes(w))};
-/* カルテの控え（バックアップ）のお知らせ。1度もとっていないか、7日を過ぎたら出す */
-const backNote=()=>h('div',{class:'keep'},h('span',{},S.lastBackup?`カルテの控えは、${new Date(S.lastBackup).toLocaleDateString('ja-JP')} が最後です`:'カルテの控えが、まだありません'),h('button',{onclick:backup},'控えをとる'));
+/* まだ金庫（置き場）に預けていない端末だけに出す。預けたら何も出さない。控えは設定からとる */
+const syncNote=()=>h('div',{class:'keep'},h('span',{},'カルテは、まだこの端末の中だけにあります'),h('button',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;await startSync();b.disabled=false}},'預ける'));
 function listView(){home=listView;dropBlank();const box=h('div',{style:'display:grid;gap:8px'}),s=h('input',{type:'search',placeholder:'お名前・フリガナ・電話番号',oninput:()=>draw()});
  const draw=()=>{/* 空白で区切った言葉を、順番に関係なく全部ふくむ方を出す */
   const ks=words(s.value),k=ks.length,r=[...clients.values()].filter(c=>hit(c,ks)).sort((a,b)=>b.updated-a.updated);
@@ -722,13 +771,12 @@ function listView(){home=listView;dropBlank();const box=h('div',{style:'display:
    ...(lost.length?[h('h2',{style:'margin-top:12px'},`お名前のないカルテ（${lost.length}件）`),h('p',{class:'sub'},'いらないものは、開いて、いちばん下の「このお客様のカルテを消す」で消せます。'),...lost.map(c=>card(c))]:[]),
    ...(did.length>10||yet.length>10||ok.length>did.length+yet.length?[h('p',{class:'sub',style:'text-align:center;margin:8px 0'},`ほかのお客様は、上でお名前をさがすか、カレンダーで見てください（全部で${clients.size}人）`)]:[]));
   if(!r.length)box.append(h('p',{class:'sub'},clients.size?'見つかりませんでした。':'まだ登録がありません。「予約・カレンダー」か「新しいお客様」から始めてください。'))};draw();
- const old=!DEMO&&clients.size&&Date.now()-S.lastBackup>7*864e5;
  show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),!DEMO&&h('button',{class:'plain',onclick:()=>lock()},'ロック')),
  h('main',{},SY&&h('p',{class:'sub sync','aria-live':'polite'},syncText()),
   h('label',{class:'f find'},h('span',{},'お客様をさがす'),s),
   h('div',{class:'go2'},h('button',{class:'main',onclick:()=>{cal=null;calView()}},h('b',{},'予約・カレンダー'),h('small',{},'予約を入れる・日付で見る')),
    h('button',{onclick:()=>{const c={id:uid(),created:Date.now(),updated:Date.now(),info:{},monshins:[],consents:[],visits:[],memo:''};clients.set(c.id,c);clientView(c)}},h('b',{},'新しいお客様'),h('small',{},'カルテを新しく作る'))),
-  old&&backNote(),box));
+  !DEMO&&!RK&&rcNote(),SYNC_URL&&!SY&&clients.size>0&&syncNote(),box));
  onList=true;if(SY)pull().then(ch=>{if(ch&&onList)home()})}
 /* ===== 予約とカレンダー =====
    予約はお客様のカルテの中（books）に入れる。施術記録の「次回予定日」もカレンダーに出す */
@@ -1172,16 +1220,16 @@ function visitRead(v,screen){return h('section',{},h('h2',{},`施術記録 ${jd(
 function printClient(c){const m=lastM(c),x=c.consents.filter(x=>x.done);doPrint(h('section',{},h('h1',{},`カルテ　${nameOf(c)} 様`),S.clinic&&h('p',{},S.clinic),infoDl(c),c.memo&&dl({'スタッフ用メモ':c.memo})),m&&h('section',{},h('h2',{},`問診 ${jd(m.date)}（${m.kind?KIND[m.kind]+'・':''}${areaNames(m.areas)}）`),monshinRead(m)),visitsOf(c).map(v=>{const e=visitRead(v);if(bookMemo(c,v.date))e.append(dl({'予約のメモ':bookMemo(c,v.date)}));e.classList.add('pb');return e}),h('div',{},x.map(y=>h('section',{class:'pb'},h('h2',{},`同意書 ${jd(y.date)}（${y.kind?KIND[y.kind]+'・':''}${areaNames(y.areas)}）`),consentRead(y)))),snsDone(c).map(y=>h('section',{class:'pb'},h('h2',{},`SNS掲載の同意書 ${jd(y.date)}${y.revoked?'（取り消し済み）':''}`),snsRead(y))))}
 /* ===== 設定とバックアップ ===== */
 const b64=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)},unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const packed=r=>JSON.stringify({id:r.id,iv:b64(r.iv),ct:b64(r.ct),...(r.salt?{salt:b64(r.salt)}:{})}),unpack=r=>({id:r.id,iv:unb(r.iv),ct:unb(r.ct).buffer,...(r.salt?{salt:unb(r.salt)}:{})});
+const packed=r=>JSON.stringify({id:r.id,iv:b64(r.iv),ct:b64(r.ct),...(r.salt?{salt:b64(r.salt)}:{}),...(r.rk?{rk:{salt:b64(r.rk.salt),iv:b64(r.rk.iv),ct:b64(r.rk.ct),at:r.rk.at}}:{})}),unpack=r=>({id:r.id,iv:unb(r.iv),ct:unb(r.ct).buffer,...(r.salt?{salt:unb(r.salt)}:{}),...(r.rk?{rk:{salt:unb(r.rk.salt),iv:unb(r.rk.iv),ct:unb(r.rk.ct).buffer,at:r.rk.at}}:{})});
 async function backup(){try{await flush();const parts=['{"app":"artmake-karte","v":1,"meta":',packed(await get('meta','key'))];for(const s of['records','photos']){parts.push(`,"${s}":[`);(await all(s)).forEach((r,i)=>parts.push(i?',':'',packed(r)));parts.push(']')}parts.push('}');
  const f=new File(parts,`カルテ控え_${today()}.json`,{type:'application/json'}),mobile=matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]});
- if(!await dlg('控えの準備ができました',h('p',{},'中身は暗号化されています。戻すときは、今のパスコードが必要です。この端末とは別の場所に保存してください。'),'保存する'))return;
+ if(!await dlg('控えの準備ができました',h('p',{},'中身は暗号化されています。戻すときは、今のパスコードか、再設定用の番号が必要です。この端末とは別の場所に保存してください。'),'保存する'))return;
  if(mobile)await navigator.share({files:[f]});else{const u=URL.createObjectURL(f);h('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
- S.lastBackup=Date.now();mark('settings');document.querySelector('.keep')?.remove();toast('控えをとりました')}catch(e){if(e.name!=='AbortError')toast('控えをとれませんでした。',true)}}
+ S.lastBackup=Date.now();mark('settings');toast('控えをとりました')}catch(e){if(e.name!=='AbortError')toast('控えをとれませんでした。',true)}}
 function importBtn(){return h('label',{class:'file'},'控えから戻す',h('input',{type:'file',accept:'.json,application/json',class:'sr',onchange:async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let d,m;try{d=JSON.parse(await f.text());if(d.app!=='artmake-karte'||d.v!==1)throw 0;m=unpack(d.meta)}catch(x){return toast('カルテの控えではないようです。',true)}
- const a=pw('控えをとったときのパスコード');if(!await dlg('控えから戻しますか',h('div',{class:'f'},h('p',{},'今この端末にあるカルテは、控えの内容にすべて置きかわります。'),a.el),'置きかえる','やめる',true))return;
- let raw,rs,ps;try{raw=await rawKey(a.i.value,m)}catch(x){return toast('パスコードが違います。何も変えていません。',true)}
+ const a=pw('控えをとったときのパスコード（忘れたときは、再設定用の番号）');if(!await dlg('控えから戻しますか',h('div',{class:'f'},h('p',{},'今この端末にあるカルテは、控えの内容にすべて置きかわります。'),a.el),'置きかえる','やめる',true))return;
+ let raw,rs,ps;try{raw=await rawAny(a.i.value,m)}catch(x){return toast('パスコードが違います。何も変えていません。',true)}
  try{const k=await imp(raw);rs=d.records.map(unpack);ps=d.photos.map(unpack);for(const r of rs)await decO(k,r);for(const r of ps)await decB(k,r)}catch(x){return toast('ファイルが壊れているため、戻せません。何も変えていません。',true)}
  try{if(key)await flush();await write(['meta','records','photos'],t=>{for(const[s,l]of[['meta',[m]],['records',rs],['photos',ps]]){const o=t.objectStore(s);o.clear();l.forEach(r=>o.put(r))}});await enter(raw);toast('控えから戻しました')}catch(x){toast('戻せませんでした。',true)}}}))}
 function settingsView(){const lk=h('select',{onchange:e=>{S.lockMin=+e.target.value;mark('settings')}},[3,5,10,20,30].map(n=>h('option',{value:n},n+'分')));lk.value=S.lockMin;
@@ -1191,12 +1239,10 @@ function settingsView(){const lk=h('select',{onchange:e=>{S.lockMin=+e.target.va
  show(bar('設定',listView),h('main',{},h('div',{class:'card'},h('h2',{},'サロンの情報'),field(S,S,'clinic','サロン・医院の名前'),field(S,S,'tel','電話番号','tel'),h('p',{class:'sub'},'下の3つは、見積書に出ます。'),field(S,S,'rep','代表のお名前'),field(S,S,'mail','メールアドレス','email'),field(S,S,'bank','振込先（銀行・支店・口座番号・口座名を、1行ずつ）','area')),
  h('div',{class:'card'},h('h2',{},'施術場所'),field(S,S,'places','施術で使うクリニック・病院の名前（1行に1つ）','area'),h('p',{class:'sub'},'施術記録を書くときに、ここから選べます。名前を消しても、前の記録はそのまま残ります。')),
  syncCard(),
- !DEMO&&h('div',{class:'card'},h('h2',{},'カルテの控え（バックアップ）'),h('p',{},SY?'故障や紛失に備えて、週に1回は控えをとってください。':'カルテはこの端末の中だけにあります。故障や紛失に備えて、週に1回は控えをとってください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'控えをとる'),!SY&&importBtn()),SY&&h('p',{class:'sub'},'控えから戻すときは、先に「ほかの端末でも使う」のつながりを切ってください。')),
+ !DEMO&&h('div',{class:'card'},h('h2',{},'カルテの控え（バックアップ）'),h('p',{},SY?'カルテは置き場にも自動で入っています。間違えて消したときのために、ときどき控えをとっておくと安心です。':'カルテはこの端末の中だけにあります。故障や紛失に備えて、上の「この端末のカルテを預ける」を押すか、週に1回は控えをとってください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'控えをとる'),!SY&&importBtn()),SY&&h('p',{class:'sub'},'控えから戻すときは、先に「ほかの端末でも使う」のつながりを切ってください。')),
  !DEMO&&h('div',{class:'card'},h('h2',{},'ロック'),h('label',{class:'f'},h('span',{},'操作がないときにロックするまで'),lk),h('div',{},h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=pw('新しいパスコード（6文字以上）','new-password'),c=pw('新しいパスコードをもう一度','new-password');if(!await dlg('パスコードを変える',h('div',{class:'f'},a.el,b.el,c.el),'変える'))return;
-  if(b.i.value.length<6||b.i.value!==c.i.value)return toast('新しいパスコードが短いか、2つが違います。変えていません。',true);let raw;try{raw=await rawKey(a.i.value,await get('meta','key'))}catch(e){return toast('今のパスコードが違います。変えていません。',true)}
-  try{const m=await makeMeta(b.i.value,raw);
-   if(SY){try{SY.mver=(await(await api('PUT','/meta',JSON.stringify({meta:packed(m)}))).json()).mver}catch(e){return toast('置き場につながらないため、変えていません。インターネットにつながっているときに変えてください。',true)}}
-   await write(['meta'],t=>{t.objectStore('meta').put(m);if(SY)t.objectStore('meta').put(SY)});toast(SY?'パスコードを変えました。ほかの端末も、新しいパスコードで開きます。':'パスコードを変えました')}catch(e){toast('パスコードを変えられませんでした。',true)}}},'パスコードを変える'))),h('div',{class:'card'},h('h2',{},'見積書の項目と金額'),h('p',{class:'sub'},'「■種類｜件名」の行の下に、「項目｜金額（税込）」を1行ずつ書きます。直しても、作ってある見積書は変わりません。'),(()=>{const f=field(S,S,'est','項目と金額','area');f.querySelector('textarea').style.minHeight='300px';return f})()),et,ct,at))}
+  if(b.i.value.length<6||b.i.value!==c.i.value)return toast('新しいパスコードが短いか、2つが違います。変えていません。',true);let o,raw;try{o=await freshMeta()}catch(e){return toast(NET,true)}try{raw=await rawKey(a.i.value,o)}catch(e){return toast('今のパスコードが違います。変えていません。',true)}
+  try{await putMeta({...await makeMeta(b.i.value,raw),...(o.rk?{rk:o.rk}:{})});toast(SY?'パスコードを変えました。ほかの端末も、新しいパスコードで開きます。':'パスコードを変えました')}catch(e){toast(metaErr(e),true)}}},'パスコードを変える')),rcCard()),h('div',{class:'card'},h('h2',{},'見積書の項目と金額'),h('p',{class:'sub'},'「■種類｜件名」の行の下に、「項目｜金額（税込）」を1行ずつ書きます。直しても、作ってある見積書は変わりません。'),(()=>{const f=field(S,S,'est','項目と金額','area');f.querySelector('textarea').style.minHeight='300px';return f})()),et,ct,at))}
 /* ===== 開始 ===== */
 async function start(){
  if(!window.crypto?.subtle||!window.indexedDB)return show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'この開き方ではカルテを安全に保存できません。https:// で始まるアドレスから開いてください。'))));
