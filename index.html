@@ -320,7 +320,7 @@ const DEF={
 医療アートメイクはタトゥや従来のアートメイクと異なり約1〜3年で薄くなって消えていきます。初めてアートメイクをされる方は薄くなりやすく、1ヶ月後には半分程度となりますので2〜3回の施術を推奨しております。
 色の持続期間は肌質や施術回数、お肌の代謝、ライフスタイルなどによって個人差あります。きれいな状態の眉を保つには1〜2年を目安にリタッチが必要となります。
 当院で使用する色素は、成分表を確認し、安全性を確かめたうえで選んでいます。針は、すべて個別包装された使い捨てのものを使用しています。
-※当院で使用している色素はMRIの強力な磁石と反応を起こしにくい色素を使用しておりますが、今後MRIの予定がある場合はお申し出ください。
+当院で使用している色素はMRIの強力な磁石と反応を起こしにくい色素を使用しておりますが、今後MRIの予定がある場合はお申し出ください。
 ■リスク
 施術中、施術後の激しい痛みや出血、腫れはほとんどありません。痛みは個人差ありますので麻酔クリームを使用しますが追加の麻酔クリーム（2次麻酔）も行います。
 傷の治る過程で痒みが出る場合もあります。掻かないでお渡しする軟膏を塗ってください。
@@ -346,7 +346,7 @@ const DEF={
 綺麗な状態を維持されるには、1〜2年を目安にメンテナンスをされることをお勧めします。
 アートメイクは生活習慣や体質によって、定着具合に個人差があります。
 当院で使用する色素は、成分表を確認し、安全性を確かめたうえで選んでいます。針は、すべて個別包装された使い捨てのものを使用しています。
-※当院で使用している色素はMRIの強力な磁石と反応を起こしにくい色素を使用しておりますが、今後MRIの予定がある場合はお申し出ください。
+当院で使用している色素はMRIの強力な磁石と反応を起こしにくい色素を使用しておりますが、今後MRIの予定がある場合はお申し出ください。
 ■施術後の経過状況
 当日〜2日目→直後から、目が腫れぼったい感じがある。お化粧をしたような発色
 3〜7日目→腫れが治まる。全体的に色素が一旦非常に薄くなる。
@@ -483,7 +483,7 @@ const OLD3={consent:`医療アートメイクは、医師の指示のもとで�
 その後、1か月半ほどかけて少しずつ薄くなります。2〜3回施術すると、色持ちがよくなります。
 施術後のケアで色持ちが変わりますので、お気をつけください。
 強い痛み・腫れ・膿・発熱・広がる赤みがあるときは、すぐにご連絡ください。`};
-const TEXTVER=6,INK='当院で使用する色素は、成分表を確認し、安全性を確かめたうえで選んでいます。針は、すべて個別包装された使い捨てのものを使用しています。',OLD_EYE_INK='当クリニックでは人体に害のない色素（カラー）、針は全て個別包装の物を使用しております。',OLD_INK='当院で使用する色素は植物性の天然色素を使用し、針は使い捨ての針を使用いたしますのでご安心ください。',OLD_DOC='治療中・通院中の病気がある場合は、主治医の許可を得ています。';
+const TEXTVER=7,noKome=t=>String(t||'').replace(/(^|\n)[ \t]*※(?=当院で使用している色素はMRI)/g,'$1'),INK='当院で使用する色素は、成分表を確認し、安全性を確かめたうえで選んでいます。針は、すべて個別包装された使い捨てのものを使用しています。',OLD_EYE_INK='当クリニックでは人体に害のない色素（カラー）、針は全て個別包装の物を使用しております。',OLD_INK='当院で使用する色素は植物性の天然色素を使用し、針は使い捨ての針を使用いたしますのでご安心ください。',OLD_DOC='治療中・通院中の病気がある場合は、主治医の許可を得ています。';
 function fixS(o){const v=o?o.textVer||1:TEXTVER,s={...structuredClone(DEF),...o,textVer:TEXTVER};
  if(v<2){s.consent=structuredClone(DEF.consent);s.after=structuredClone(DEF.after)}
  else{if(v<3)s.consent={...structuredClone(DEF.consent),...s.consent,common:lines(s.consent.common).filter(x=>x!==OLD_DOC).join('\n')};
@@ -498,9 +498,11 @@ function fixS(o){const v=o?o.textVer||1:TEXTVER,s={...structuredClone(DEF),...o,
  if(v>1&&v<5){for(const k of['eye','lip']){s.consent[k]=DEF.consent[k];s.after[k]=DEF.after[k];s.explain[k]=DEF.explain[k]}}
  /* 版6：色素と針の文を、3つの部位で同じ文（INK）にそろえた。色素は時々変わるので、種類は言い切らない。眉にはMRIの文も足した（アイラインと同じ文）。
     説明書を直していない端末だけ、部位ごとに新しい文に入れ替える */
- if(v<6){const m=lines(DEF.explain.eye).find(t=>t.includes('MRI')),J=a=>lines(a).join('\n'),L=k=>lines(DEF.explain[k]),
+ if(v<6){const m=lines(DEF.explain.eye).find(t=>t.includes('MRI')),J=a=>lines(noKome(a)).join('\n'),L=k=>lines(DEF.explain[k]),
    old={brow:L('brow').filter(t=>t!==m).map(t=>t===INK?OLD_INK:t),eye:L('eye').map(t=>t===INK?OLD_EYE_INK:t),lip:L('lip').filter(t=>t!==INK)};
   for(const k of KEYS)if(J(s.explain[k])===old[k].join('\n'))s.explain[k]=DEF.explain[k]}
+ /* 版7：MRIの文の頭の「※」を外した。直してある説明書でも、この印だけを外す */
+ if(v<7)for(const k of KEYS)s.explain[k]=noKome(s.explain[k]);
  return[s,v<TEXTVER]}
 /* ===== 小さな道具 ===== */
 const $=s=>document.querySelector(s),app=$('#app');
