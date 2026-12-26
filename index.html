@@ -79,6 +79,8 @@ main{max-width:860px;margin:auto;padding:16px 16px calc(60px + env(safe-area-ins
 /* お客様一覧の上：さがす欄・2つの大きなボタン・控えのお知らせ */
 .find span{font-size:18px;font-weight:700}
 .go2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.go2 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:16px 8px;min-height:88px}.go2 b{font-size:19px}.go2 small{font-size:13px;font-weight:400;line-height:1.4}
+button.pre{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;width:100%;padding:12px}button.pre small{font-size:13px;font-weight:400}
+.prepg{display:grid;gap:12px}.prepg img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
 .keep{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;color:var(--warn);font-size:15px;font-weight:600}.keep span{flex:1 1 13em}.keep button{font-size:15px;padding:6px 14px}
 /* 予約カレンダー */
 main.wide{max-width:1120px}
@@ -810,6 +812,7 @@ function listView(){home=listView;dropBlank();const box=h('div',{style:'display:
   h('label',{class:'f find'},h('span',{},'お客様をさがす'),s),
   h('div',{class:'go2'},h('button',{class:'main',onclick:()=>{cal=null;calView()}},h('b',{},'予約・カレンダー'),h('small',{},'予約を入れる・日付で見る')),
    h('button',{onclick:()=>{const c={id:uid(),created:Date.now(),updated:Date.now(),info:{},monshins:[],consents:[],visits:[],memo:''};clients.set(c.id,c);clientView(c)}},h('b',{},'新しいお客様'),h('small',{},'カルテを新しく作る'))),
+  h('button',{class:'pre',onclick:()=>preView()},h('b',{},'同意書を先に送る'),h('small',{},'来院の前に読んでもらう')),
   !DEMO&&!RK&&rcNote(),SYNC_URL&&!SY&&clients.size>0&&syncNote(),box));
  onList=true;if(SY)pull().then(ch=>{if(ch&&onList)home()})}
 /* ===== 予約とカレンダー =====
@@ -1084,6 +1087,48 @@ function tabConsent(c){const nw=h('div',{class:'card'},h('h2',{},'新しい同�
  return wrap(nw,sn,past('過去の同意書',sd.length+dn.length,sd.length&&dn.length?'':'・新しい順'),sd,dn.map((x,i)=>h('details',{class:'card',open:i===0},h('summary',{},h('b',{},`施術の同意書 ${jd(x.date)}（${x.kind?KIND[x.kind]+'・':''}${areaNames(x.areas)}）`),h('span',{class:'tag t o'},'署名済み')),consentRead(x),h('div',{},pdfBtn(x)))))}
 /* 説明書の表示。「◆」の行を部位の名前に、「■」の行を見出しに、ほかの行を箇条書きにする */
 function infoDoc(a){const o=[];let ul;for(const t of a||[]){if(t[0]==='◆'){ul=null;o.push(h('p',{style:'font-weight:700;font-size:1.15em;border-bottom:2px solid var(--line);margin:18px 0 6px;padding-bottom:4px'},t.slice(1).trim()))}else if(t[0]==='■'){ul=null;o.push(h('h3',{},t.slice(1).trim()))}else{if(!ul)o.push(ul=h('ul',{}));ul.append(h('li',{},t))}}for(const u of o)if(u.tagName==='UL'&&u.children.length>4&&u.textContent.length/u.children.length<24)u.className='short';return o}
+/* ===== 同意書を先に送る（お客様を選ばずに、来院前に読んでもらう用。署名は当日カルテでもらう） ===== */
+const PRE_NOTE='来院前にお読みください。ご署名は、ご来院の当日にいただきます。';
+/* 中身は、カルテで出す同意書と同じ組み立て（説明書→同意の項目） */
+function preParts(kind,areas){const multi=areas.length>1,o=[['title','施術の説明書・同意書'],['sub',[S.clinic,areaNames(areas)+'（'+KIND[kind]+'）'].filter(Boolean).join('　')],['note',PRE_NOTE],['sec','説明書']];
+ for(const a of areas){if(multi)o.push(['area',NAMES[a]]);for(const t of lines(S.explain[a]))o.push(t[0]==='■'?['h',t.slice(1).trim()]:['li',t])}
+ o.push(['sec','同意書']);for(const t of new Set([...lines(S.consent.common),...lines(S.consent[kind]),...areas.flatMap(a=>lines(S.consent[a]))]))o.push(['li',t]);
+ const f=[S.clinic,S.tel].filter(Boolean).join('　');if(f)o.push(['foot',f]);return o}
+const preText=p=>p.map(([k,t])=>k==='title'?`【${t}】`:k==='sec'?`\n━━ ${t} ━━`:k==='area'?`\n◆ ${t}`:k==='h'?`\n■ ${t}`:k==='li'?'・'+t:k==='foot'?'\n'+t:t).join('\n');
+/* 画像にする。枚数が多いと送りにくいので、部位ごとに縦に長い1枚にまとめる（幅1080） */
+function prePages(parts){const W=1080,H=1e6,M=72,CW=W-M*2,BOT=H-96,ff=getComputedStyle(document.body).fontFamily,cv=document.createElement('canvas').getContext('2d');
+ const ST={title:[46,700,0,18,'center'],sub:[28,400,0,14,'center'],note:[28,700,0,30,'center'],sec:[36,700,36,18],area:[34,700,26,12],h:[31,700,22,8],li:[28,400,0,8],foot:[26,400,34,0,'center']};
+ const NOHEAD='、。，．）」』】！？・ー〜…ゃゅょっャュョッ々',NOTAIL='（「『【';
+ const wrap=(t,w)=>{const out=[];let cur='';const ch=[...t];for(let i=0;i<ch.length;i++){const c=ch[i];if(cur&&cv.measureText(cur+c).width>w&&!NOHEAD.includes(c)){let cut=cur;let carry='';while(cut.length>1&&NOTAIL.includes(cut.at(-1))){carry=cut.at(-1)+carry;cut=cut.slice(0,-1)}out.push(cut);cur=carry+c}else cur+=c}if(cur)out.push(cur);return out};
+ const pages=[[]];let y=M;
+ parts.forEach(([k,t],i)=>{const[fs,fw,mt,mb,al]=ST[k],lh=Math.round(fs*1.62),ind=k==='li'?34:0;cv.font=`${fw} ${fs}px ${ff}`;const ls=wrap(t,CW-ind);
+  /* 見出しは、次の1行と同じページに置く */
+  const need=(k==='sec'||k==='area'||k==='h')?mt+lh*ls.length+mb+60:(y>M?mt:0)+lh;
+  if(y+need>BOT){pages.push([]);y=M}else if(y>M)y+=mt;
+  ls.forEach((l,j)=>{if(y+lh>BOT){pages.push([]);y=M}pages.at(-1).push({k,l,y,fs,fw,al,ind,first:j===0,lh});y+=lh});
+  if(k==='sec')pages.at(-1).push({line:y+6});y+=mb+(k==='sec'?10:0)});
+ /* 最後の1枚は、余白だらけにならないよう、中身の長さに合わせて短くする */
+ const endH=Math.max(420,Math.round(y)+M);
+ return pages.map((ops,n)=>{const H=endH;const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='top';
+  for(const o of ops){if(o.line){g.fillStyle='#2f6f8c';g.fillRect(M,o.line,CW,3);continue}g.fillStyle=o.k==='note'?'#8a4b00':o.k==='sec'||o.k==='h'||o.k==='area'?'#22475a':'#22303a';g.font=`${o.fw} ${o.fs}px ${ff}`;
+   if(o.al){g.textAlign='center';g.fillText(o.l,W/2,o.y+(o.lh-o.fs)/2)}else{g.textAlign='left';if(o.k==='li'&&o.first)g.fillText('・',M,o.y+(o.lh-o.fs)/2);g.fillText(o.l,M+o.ind,o.y+(o.lh-o.fs)/2)}}
+  return c})}
+function preView(){const o={kind:'',areas:ONE?[...KEYS]:[]},out=h('div',{style:'display:grid;gap:14px'});let files=[],my=[],seq=0;
+ const draw=async()=>{const n=++seq;my.forEach(URL.revokeObjectURL);my=[];files=[];
+  if(!o.kind||!o.areas.length)return out.replaceChildren(h('p',{class:'sub'},ONE?'来院の目的を選ぶと、ここに同意書が出ます。':'来院の目的と部位を選ぶと、ここに同意書が出ます。'));
+  const parts=preParts(o.kind,o.areas),cs=o.areas.map(a=>prePages(preParts(o.kind,[a]))[0]),bl=await Promise.all(cs.map(c=>new Promise(r=>c.toBlob(r,'image/jpeg',.9))));if(n!==seq)return;
+  if(bl.some(b=>!b))return out.replaceChildren(h('p',{class:'errmsg'},'画像を作れませんでした。「文をコピー」を使ってください。'),h('div',{},h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(preText(parts));toast('コピーしました。LINEやメールに貼り付けられます')}catch(e){toast('コピーできませんでした。',true)}}},'文をコピー')));
+  files=bl.map((b,i)=>new File([b],`同意書_${NAMES[o.areas[i]]}_${KIND[o.kind]}.jpg`,{type:'image/jpeg'}));
+  const us=bl.map(b=>URL.createObjectURL(b));my=us;urls.push(...us);const touchDev=matchMedia('(pointer:coarse)').matches;
+  const send=h('button',{class:'main',onclick:async()=>{if(touchDev&&navigator.canShare?.({files})){try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')toast('送れませんでした。下の画像を長押しして、保存してください。',true)}return}
+   files.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f);h('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)},i*400));toast(`画像を${files.length}枚、保存しました`)}},`画像で送る（${files.length}枚）`);
+  const cp=h('button',{onclick:async()=>{try{await navigator.clipboard.writeText(preText(parts));toast('コピーしました。LINEやメールに貼り付けられます')}catch(e){toast('コピーできませんでした。',true)}}},'文をコピー');
+  out.replaceChildren(h('div',{class:'row'},send,cp),h('p',{class:'sub'},touchDev?'「画像で送る」を押すと、送り先を選ぶ画面が出ます。LINEなどを選んでください。':'「画像で送る」を押すと、画像がこのパソコンに保存されます。'),
+   h('div',{class:'prepg'},us.map((u,i)=>h('img',{src:u,alt:`同意書の画像（${NAMES[o.areas[i]]}）`}))))};
+ show(bar('同意書を先に送る',listView),h('main',{},h('div',{class:'card'},h('p',{},'来院の前に読んでもらうための同意書です。お名前や署名の欄はありません。署名は、来院したときにカルテでいただきます。'),h('p',{class:'sub'},'部位ごとに、縦に長い画像が1枚できます。'),
+  h('div',{class:'f'},h('span',{},'来院の目的'),chips(Object.entries(KIND),k=>o.kind===k,k=>{o.kind=k;draw()})),
+  !ONE&&h('div',{class:'f'},h('span',{},'部位（いくつでも）'),chips(Object.entries(AREAS),k=>o.areas.includes(k),k=>{toggle(o.areas,k);o.areas.sort((a,b)=>KEYS.indexOf(a)-KEYS.indexOf(b));draw()},true))),
+  h('div',{class:'card'},out)));draw()}
 /* 同意書1枚だけの印刷・PDF。問診や施術記録は入れない */
 const pdfBtn=(x,sns)=>h('button',{type:'button',onclick:()=>doPrint(h('section',{class:'cs'},h('h1',{},`${sns?'SNS掲載の同意書':'施術の同意書'}　${x.name} 様`),h('p',{},[S.clinic,jd(x.date),!sns&&areaNames(x.areas)].filter(Boolean).join('　／　')),sns?snsRead(x):consentRead(x)))},'この同意書を印刷・PDF');
 function consentRead(x){return wrap(x.info?.length&&h('div',{class:'doc'},h('p',{class:'sub'},'説明書'),infoDoc(x.info)),h('div',{class:'keep',style:'display:grid;gap:16px'},h('div',{class:'doc'},x.info?.length&&h('p',{class:'sub'},'同意した項目'),h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用（前の確認）':x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns}),h('div',{class:'sg'},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{class:'sg'},h('p',{class:'sub'},`保護者のご署名　${x.gname}`),sig(x.gsig))))}
