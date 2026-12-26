@@ -50,6 +50,11 @@ main{max-width:860px;margin:auto;padding:16px 16px calc(60px + env(safe-area-ins
 .grow{flex:1;min-width:0}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
 .g2.an{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.ann{display:block;width:100%;height:auto;overflow:visible;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:inherit}.ann [data-i]{cursor:pointer}.ann g.err .row{fill:#fdecea;stroke:var(--bad);stroke-width:2}
+.annwrap{display:grid;gap:10px;min-width:0}.anntool{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line)}.anntool .chips{flex:none}.anntool button{min-height:40px;padding:6px 12px}.anntool .sub{font-size:13px}
+@media (max-width:560px){.annwrap{overflow-x:auto}.annwrap .ann{width:600px;max-width:none}}
+.annpg{display:block;width:100%;break-after:page;page-break-after:always}.annpg:last-child{break-after:auto;page-break-after:auto}
+.hmore{display:grid;gap:10px}.hmore:empty{display:none}.hrow{display:grid;gap:6px;justify-items:end}.hrow .parts{width:100%}
 .parts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr);gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;background:#f8fbfc}.parts:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.parts .f>span{font-size:14px;font-weight:400}
 @media(max-width:560px){.parts,.parts:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,1fr)}}
 .g2n{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -986,7 +991,7 @@ function tabMonshin(c){const draft=c.monshins.find(m=>!m.done),m=lastM(c),o=draf
   h('div',{class:'row'},h('button',{class:'main',onclick:()=>{if(needKind(c)||!ONE&&needArea(o))return;let d=draft;if(!d){d={id:uid(),date:today(),areas:[...o.areas],reasons:[],ans:{},sig:[],done:false};c.monshins.push(d);touch(c)}d.kind=c.kind;monshinForm(c,d)}},draft?'続きを記入してもらう':m?'問診をもう一度記入してもらう':'お客様に記入してもらう'))),
   past('過去の問診',n),
   [...c.monshins].filter(x=>x.done).reverse().map((x,i)=>{const d=h('details',{class:'card',open:i===0},h('summary',{},h('b',{},`問診 ${jd(x.date)}（${x.kind?KIND[x.kind]+'・':''}${areaNames(x.areas)}）`)),monshinRead(x));return d}))}
-function monshinRead(m){return wrap(dl(Object.fromEntries(m.qs.map(([id,q])=>[q,(m.ans[id]?.v||'未回答')+(m.ans[id]?.d?`（${m.ans[id].d}）`:'')]))),dl({'眉でお困りの理由':(m.reasons||[]).join('、'),'かかりつけの病院':m.hosp,...Object.fromEntries(LOOK.map(([k,t])=>['ご希望の'+t,m[k]])),'ご希望・不安なこと':m.wish}),h('div',{},h('p',{class:'sub'},'ご署名'),sig(m.sig)))}
+function monshinRead(m){return wrap(dl(Object.fromEntries(m.qs.map(([id,q])=>[q,(m.ans[id]?.v||'未回答')+(m.ans[id]?.d?`（${m.ans[id].d}）`:'')]))),dl({'眉でお困りの理由':(m.reasons||[]).join('、'),'かかりつけの病院':hospAll(m),...Object.fromEntries(LOOK.map(([k,t])=>['ご希望の'+t,m[k]])),'ご希望・不安なこと':m.wish}),h('div',{},h('p',{class:'sub'},'ご署名'),sig(m.sig)))}
 /* ===== 入力部品 ===== */
 function field(c,o,k,label,type='text',opt={}){const el=type==='area'?h('textarea',{}):h('input',{type,inputmode:opt.im,autocomplete:'off',list:opt.list,placeholder:opt.ph});el.value=o[k]||'';
  el.addEventListener('input',()=>{o[k]=el.value;c===S?mark('settings'):touch(c)});
@@ -1008,6 +1013,11 @@ function twoNames(o,k,labels,ph,req,on){const v=cut(o[k]),put=()=>{const a=v[0].
  const e=[0,1].map(n=>{const x=h('input',{type:'text',autocomplete:'off',placeholder:ph[n]});x.value=v[n];x.addEventListener('input',()=>{v[n]=x.value;put()});return x});
  e[0].addEventListener('change',()=>{const[a,b]=cut(e[0].value.trim());if(!b)return;if(v[1].trim())v[0]=a+b;else{v[0]=a;v[1]=b}e[0].value=v[0];e[1].value=v[1];put()});
  return h('div',{class:'g2n'},e.map((x,n)=>h('label',{class:'f','data-k':k+n},h('span',{},labels[n],req&&h('span',{class:'req'},'必須')),x)))}
+/* かかりつけの病院の2つ目から。m.hosps=[{n,r}] に入れる。1つ目（m.hosp）の形は変えない */
+const hospAll=m=>[m.hosp,...(m.hosps||[]).map(x=>two((x.n||'').trim(),(x.r||'').trim()))].filter(Boolean).join('、');
+function hospMore(c,m){const box=h('div',{class:'hmore'}),row=x=>{const el=h('div',{class:'hrow'},h('div',{class:'parts'},field(c,x,'n','病院の名前','text',{ph:'例：〇〇病院'}),field(c,x,'r','診療科','text',{ph:'例：内科'})),h('button',{type:'button',onclick:()=>{m.hosps=m.hosps.filter(y=>y!==x);if(!m.hosps.length)delete m.hosps;touch(c);el.remove()}},'この病院を消す'));return el};
+ const add=h('button',{type:'button',onclick:()=>{const x={n:'',r:''};m.hosps=[...(m.hosps||[]),x];touch(c);const el=row(x);box.append(el);el.querySelector('input')?.focus()}},'＋ 病院を追加する');
+ box.append(...(m.hosps||[]).map(row));return h('div',{class:'f'},box,h('div',{},add))}
 /* 1つの枠にいくつも書かせない。欄を分けて k+N（名前）・k+R（続柄など）・k+T（電話）に入れ、つないだ文を k にも入れる（表示・印刷は k を使う） */
 const REL=['夫','妻','父','母','息子','娘','兄弟姉妹','祖父母','友人・知人','その他'];
 const split3=t=>{const m=/^(.*?)(?:（([^（）]*)）)?[\s]*([\d０-９][\d０-９\-ー－\s]{8,})?$/.exec((t||'').trim());return m?[m[1].trim(),m[2]||'',(m[3]||'').trim()]:[t||'','','']};
@@ -1073,11 +1083,11 @@ function monshinForm(c,m){customer=true;if(!m.own){m.own=true;if(isNew(c)&&Objec
   h('div',{class:'card'},h('h2',{},ONE?'眉のお悩みについて':`今回の部位：${areaNames(m.areas)}`),
    brow&&h('div',{style:'display:contents'},h('div',{class:'f','data-k':'reasons'},h('span',{},'眉でお困りの理由',h('span',{class:'req'},'必須')),h('span',{class:'sub'},'あてはまるものをすべて選んでください'),chips(reasonsOf(m).map(x=>[x,x]),x=>m.reasons.includes(x),x=>{toggle(m.reasons,x);touch(c)},true)),
    cos&&LOOK.map(([k,t,l])=>h('div',{class:'f','data-k':k},h('span',{},(ONE?'ご希望の':'眉のご希望の')+t),chips(l.map(x=>[x,x]),x=>m[k]===x,x=>{m[k]=m[k]===x?'':x;touch(c)})))),
-   !cos&&parts(c,m,'hosp','かかりつけの病院（通院中の方だけ）',[['N','病院の名前',{ph:'例：〇〇病院'}],['R','診療科',{ph:'例：内科'}]],two,cut2),field(c,m,'wish',cos?'そのほかのご希望・不安なこと':'ご希望の仕上がり・不安なこと','area')),
+   !cos&&parts(c,m,'hosp','かかりつけの病院（通院中の方だけ）',[['N','病院の名前',{ph:'例：〇〇病院'}],['R','診療科',{ph:'例：内科'}]],two,cut2),!cos&&hospMore(c,m),field(c,m,'wish',cos?'そのほかのご希望・不安なこと':'ご希望の仕上がり・不安なこと','area')),
   h('div',{class:'card'},h('h2',{},'体調・体質について'),h('p',{class:'sub'},'安全に施術するための質問です。答えにくいことは「相談したい」を選んでください。'),qbox),
   h('div',{class:'card'},signPad(c,m,'sig','内容に間違いがないことを確認し、署名します')),
   h('button',{class:'main',onclick:()=>{const i=I,e=[];['name','kana'].forEach(k=>cut(i[k]).forEach((x,n)=>{if(!x.trim())e.push(k+n)}));if(!validBirth(i))e.push('birth');if(!i.sex)e.push('sex');if((i.tel||'').normalize('NFKC').replace(/\D/g,'').length<10)e.push('tel');if(m.areas.includes('brow')&&!m.reasons.length)e.push('reasons');qs().forEach(([id])=>{if(!m.ans[id]?.v)e.push('q-'+id)});if(!m.sig.length)e.push('sig');
-   if(!check(main,e))return;if(m.info){if(m.info.emg)['N','R','T'].forEach(y=>{c.info['emg'+y]=''});for(const[k,v]of Object.entries(m.info))if(String(v??'').trim())c.info[k]=v;delete m.info}m.qs=qs();const ids=new Set(m.qs.map(q=>q[0]));for(const k in m.ans)if(!ids.has(k))delete m.ans[k];if(cos)['','N','R'].forEach(y=>delete m['hosp'+y]);else LOOK.forEach(([k])=>delete m[k]);if(!m.areas.includes('brow')){m.reasons=[];LOOK.forEach(([k])=>delete m[k])}m.date=today();m.done=true;finish(c)}},'記入を終える'));
+   if(!check(main,e))return;if(m.info){if(m.info.emg)['N','R','T'].forEach(y=>{c.info['emg'+y]=''});for(const[k,v]of Object.entries(m.info))if(String(v??'').trim())c.info[k]=v;delete m.info}m.qs=qs();const ids=new Set(m.qs.map(q=>q[0]));for(const k in m.ans)if(!ids.has(k))delete m.ans[k];if(cos){['','N','R'].forEach(y=>delete m['hosp'+y]);delete m.hosps}else if(m.hosps){m.hosps=m.hosps.filter(x=>(x.n||'').trim()||(x.r||'').trim());if(!m.hosps.length)delete m.hosps}else LOOK.forEach(([k])=>delete m[k]);if(!m.areas.includes('brow')){m.reasons=[];LOOK.forEach(([k])=>delete m[k])}m.date=today();m.done=true;finish(c)}},'記入を終える'));
  show(custBar('問診票',c),main)}
 /* ===== 同意書 ===== */
 function startSns(c){c.snsdocs=snsDone(c);const d={id:uid(),date:today(),doc:structuredClone(SNS),media:[...SNS.media],items:[],ok:[],sig:[],minor:ageOf(c)<18,done:false};c.snsdocs.push(d);touch(c);snsForm(c,d)}
@@ -1141,7 +1151,7 @@ function preView(){const o={areas:ONE?[...KEYS]:[]},out=h('div',{style:'display:
    明細＝A4の画像1枚。同意書＝A4のページを1つのPDFにまとめる（紙に刷ったとき、ページが分かれるように） */
 const A4W=1240,A4H=1754,STANDALONE=navigator.standalone===true,canSend=f=>matchMedia('(pointer:coarse)').matches&&!!navigator.canShare?.({files:[f]});
 const toJpg=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.92));
-function docPages(parts){const W=A4W,H=A4H,M=96,CW=W-M*2,BOT=H-110,ff=getComputedStyle(document.body).fontFamily,cv=document.createElement('canvas').getContext('2d');
+function docPages(parts,noNum){const W=A4W,H=A4H,M=96,CW=W-M*2,BOT=H-110,ff=getComputedStyle(document.body).fontFamily,cv=document.createElement('canvas').getContext('2d');
  const ST={title:[44,700,0,10,'center'],sub:[27,400,0,6,'center'],warn:[27,700,14,14],sec:[33,700,30,16],area:[31,700,22,10],h:[29,700,18,6],k:[24,700,14,2],li:[26,400,0,6],p:[26,400,0,8]};
  const NOHEAD='、。，．）」』】！？・ー〜…ゃゅょっャュョッ々',NOTAIL='（「『【';
  const wrap=(t,w)=>{const out=[];let cur='';for(const c of [...String(t)]){if(cur&&cv.measureText(cur+c).width>w&&!NOHEAD.includes(c)){let cut=cur,carry='';while(cut.length>1&&NOTAIL.includes(cut.at(-1))){carry=cut.at(-1)+carry;cut=cut.slice(0,-1)}out.push(cut);cur=carry+c}else cur+=c}if(cur)out.push(cur);return out};
@@ -1160,7 +1170,12 @@ function docPages(parts){const W=A4W,H=A4H,M=96,CW=W-M*2,BOT=H-110,ff=getCompute
     g.lineCap='round';g.lineJoin='round';for(const st of o.sig){const p=st.p;if(!p||p.length<2)continue;g.strokeStyle=st.c||'#1d1722';g.lineWidth=(st.w||3.5)*sc;g.beginPath();g.moveTo(x0+p[0]*sc,y0+p[1]*sc);if(p.length===2)g.lineTo(x0+p[0]*sc+.1,y0+p[1]*sc);for(let i=2;i<p.length;i+=2)g.lineTo(x0+p[i]*sc,y0+p[i+1]*sc);g.stroke()}continue}
    g.fillStyle=o.k==='warn'?'#b3261e':o.k==='sec'||o.k==='h'||o.k==='area'?'#22475a':o.k==='k'?'#5a6973':'#22303a';g.font=`${o.fw} ${o.fs}px ${ff}`;const ty=o.y+(o.lh-o.fs)/2;
    if(o.al){g.textAlign='center';g.fillText(o.l,W/2,ty)}else{g.textAlign='left';if(o.mark)g.fillText(o.mark,M,ty);g.fillText(o.l,M+o.ind,ty)}}
-  g.fillStyle='#5a6973';g.font=`400 22px ${ff}`;g.textAlign='center';g.fillText(`${n+1} ／ ${pages.length}`,W/2,H-66);return c})}
+  if(!noNum){g.fillStyle='#5a6973';g.font=`400 22px ${ff}`;g.textAlign='center';g.fillText(`${n+1} ／ ${pages.length}`,W/2,H-66)}return c})}
+/* 書き込みのある同意書：決まった並びのページ → そのあとに、同意の記録と署名のページ */
+function annDocPages(x){const tail=[],kv=(k,v)=>{if(v!=null&&v!=='')tail.push(['k',k],['p',v])};kv('同意','すべての項目に同意');kv('説明した人',x.staff);kv('写真のSNS・広告への使用（前の確認）',x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns);
+ tail.push(['sig',`ご署名（${x.name} 様　${jd(x.date)}）`,x.sig]);if(x.minor)tail.push(['sig',`保護者のご署名　${x.gname}`,x.gsig]);
+ const cs=[...annPages(x,[['施術の同意書',44,1],[`${x.name} 様`,27,0],[[S.clinic,jd(x.date),areaNames(x.areas)].filter(Boolean).join('　／　'),27,0]]),...docPages(tail,true)],ff=getComputedStyle(document.body).fontFamily;
+ cs.forEach((c,n)=>{const g=c.getContext('2d');g.fillStyle='#5a6973';g.font=`400 22px ${ff}`;g.textAlign='center';g.textBaseline='top';g.fillText(`${n+1} ／ ${cs.length}`,A4W/2,A4H-66)});return cs}
 /* JPEGのページを、そのまま1つのPDFにまとめる（外の部品は使わない） */
 async function jpgPdf(blobs){const enc=new TextEncoder,out=[],off=[];let pos=0;const put=x=>{const u=typeof x==='string'?enc.encode(x):x;out.push(u);pos+=u.length};
  const n=blobs.length,PW=595.28,PH=841.89;put('%PDF-1.4\n');
@@ -1174,10 +1189,12 @@ async function jpgPdf(blobs){const enc=new TextEncoder,out=[],off=[];let pos=0;c
 /* できた書類を見せて、送る・印刷する。共有は、押したその場で呼ぶ（あとから呼ぶと、iPhoneが受け付けない） */
 async function sendDoc(name,cs,asPdf){const bl=await Promise.all(cs.map(toJpg));if(!bl.length||bl.some(b=>!b))return toast('書類を作れませんでした。',true);
  const file=asPdf?new File([await jpgPdf(bl)],name+'.pdf',{type:'application/pdf'}):new File([bl[0]],name+'.jpg',{type:'image/jpeg'});
- const us=bl.map(b=>URL.createObjectURL(b)),tch=canSend(file);
- const go=h('button',{type:'button',class:'main',onclick:async()=>{if(tch){try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')toast('送れませんでした。',true)}return}
-  const u=URL.createObjectURL(file);h('a',{href:u,download:file.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast('保存しました')}},tch?'送る・印刷する':'保存する');
- await dlg(asPdf?`PDF（${bl.length}ページ）`:'画像（1枚）',h('div',{style:'display:grid;gap:12px'},go,h('p',{class:'sub'},tch?'押すと、送り先を選ぶ画面が出ます。LINEで送るときは「LINE」、紙に出すときは「プリント」を選んでください。':'押すと、このパソコンに保存されます。'),
+ const us=bl.map(b=>URL.createObjectURL(b)),tch=canSend(file),imgs=asPdf?bl.map((b,i)=>new File([b],`${name}_${i+1}.jpg`,{type:'image/jpeg'})):null;
+ const put=async(fl,label)=>{if(tch){try{await navigator.share({files:fl})}catch(e){if(e.name!=='AbortError')toast('送り先の画面を出せませんでした。下の見本を長押しして、保存してください。',true)}return}
+  fl.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f);h('a',{href:u,download:f.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4)},i*400));toast(label)};
+ const go=h('button',{type:'button',class:'main',onclick:()=>put([file],'保存しました')},tch?(asPdf?'PDFで送る・印刷する':'送る・印刷する'):(asPdf?'PDFで保存する':'保存する')),
+  go2=imgs&&h('button',{type:'button',onclick:()=>put(imgs,`画像を${imgs.length}枚、保存しました`)},tch?`画像で送る（${imgs.length}枚）`:`画像で保存する（${imgs.length}枚）`);
+ await dlg(asPdf?`PDF（${bl.length}ページ）`:'画像（1枚）',h('div',{style:'display:grid;gap:12px'},go,go2,h('p',{class:'sub'},tch?'押すと、送り先を選ぶ画面が出ます。LINEで送るときは「LINE」、紙に出すときは「プリント」を選んでください。':'押すと、このパソコンに保存されます。'),go2&&tch&&h('p',{class:'sub'},'送り先にLINE公式アカウントが出ないときは、「画像で送る」→「画像を保存」を選び、LINE公式アカウントのアプリで写真から選んでください。'),
   h('div',{class:'prepg',style:'max-height:46vh;overflow:auto'},us.map((u,i)=>h('img',{src:u,alt:`${i+1}ページ目`})))),'閉じる',null);us.forEach(u=>URL.revokeObjectURL(u))}
 const safeName=t=>String(t||'').replace(/[\\/:*?"<>|\s]/g,'');
 /* 明細をA4の画像にする。見た目は、印刷の明細と同じ並び */
@@ -1208,9 +1225,9 @@ function conParts(x,sns){const o=[['title',sns?'SNS掲載の同意書':'施術�
  o.push(['sig',`ご署名（${x.name} 様　${jd(x.date)}）`,x.sig]);if(x.minor)o.push(['sig',`保護者のご署名　${x.gname}`,x.gsig]);return o.filter(p=>p[0]==='sig'||(p[1]!=null&&p[1]!==''))}
 const sendLabel=pdf=>matchMedia('(pointer:coarse)').matches?'送る・印刷':pdf?'PDFで保存':'画像で保存';
 /* 同意書1枚だけを、送る・印刷する。問診や施術記録は入れない */
-const pdfBtn=(x,sns)=>[h('button',{type:'button',class:'main',onclick:()=>sendDoc(safeName(`${sns?'SNS同意書':'同意書'}_${x.name}_${x.date}`),docPages(conParts(x,sns)),true)},sendLabel(true)),
- !STANDALONE&&h('button',{type:'button',onclick:()=>doPrint(h('section',{class:'cs'},h('h1',{},`${sns?'SNS掲載の同意書':'施術の同意書'}　${x.name} 様`),h('p',{},[S.clinic,jd(x.date),!sns&&areaNames(x.areas)].filter(Boolean).join('　／　')),sns?snsRead(x):consentRead(x)))},'印刷')];
-function consentRead(x){return wrap(x.info?.length&&h('div',{class:'doc'},h('p',{class:'sub'},'説明書'),infoDoc(x.info)),h('div',{class:'keep',style:'display:grid;gap:16px'},h('div',{class:'doc'},x.info?.length&&h('p',{class:'sub'},'同意した項目'),h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用（前の確認）':x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns}),h('div',{class:'sg'},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{class:'sg'},h('p',{class:'sub'},`保護者のご署名　${x.gname}`),sig(x.gsig))))}
+const pdfBtn=(x,sns)=>[h('button',{type:'button',class:'main',onclick:()=>sendDoc(safeName(`${sns?'SNS同意書':'同意書'}_${x.name}_${x.date}`),!sns&&annHas(x)?annDocPages(x):docPages(conParts(x,sns)),true)},sendLabel(true)),
+ !STANDALONE&&h('button',{type:'button',onclick:()=>!sns&&annHas(x)?doPrint(annDocPages(x).map(cv=>h('img',{class:'annpg',src:cv.toDataURL('image/jpeg',.92),alt:''}))):doPrint(h('section',{class:'cs'},h('h1',{},`${sns?'SNS掲載の同意書':'施術の同意書'}　${x.name} 様`),h('p',{},[S.clinic,jd(x.date),!sns&&areaNames(x.areas)].filter(Boolean).join('　／　')),sns?snsRead(x):consentRead(x)))},'印刷')];
+function consentRead(x){const an=annHas(x);return wrap(an?h('div',{class:'annwrap'},h('p',{class:'sub'},'説明のときの書き込みが入っています。'),annSvg(null,x,true)):x.info?.length&&h('div',{class:'doc'},h('p',{class:'sub'},'説明書'),infoDoc(x.info)),h('div',{class:'keep',style:'display:grid;gap:16px'},!an&&h('div',{class:'doc'},x.info?.length&&h('p',{class:'sub'},'同意した項目'),h('ol',{},x.items.map(t=>h('li',{},t)))),dl({'同意':'すべての項目に同意','説明した人':x.staff,'写真のSNS・広告への使用（前の確認）':x.snsOff?`${x.sns}（${jd(x.snsOff)} に取り消し）`:x.sns}),h('div',{class:'sg'},h('p',{class:'sub'},`ご署名（${x.name} 様　${jd(x.date)}）`),sig(x.sig)),x.minor&&h('div',{class:'sg'},h('p',{class:'sub'},`保護者のご署名　${x.gname}`),sig(x.gsig))))}
 function snsRead(x){const d=x.doc;return wrap(x.revoked&&h('p',{class:'warnbox'},`${jd(x.revoked)} に、同意の取り消しの連絡がありました。掲載しないでください。`),
  dl({'掲載する媒体':x.media.join('、'),'掲載してよいもの':h('ul',{style:'margin:0;padding-left:1.2em'},x.items.map(t=>h('li',{},t))),'掲載しないもの':h('ul',{style:'margin:0;padding-left:1.2em'},d.items.filter(t=>!x.items.includes(t)).map(t=>h('li',{},t)))}),
  h('details',{},h('summary',{},'同意書の全文'),h('div',{class:'doc'},h('p',{},d.lead),h('h3',{},'1．掲載の目的'),h('p',{},d.purpose),h('h3',{},'2．掲載する媒体'),h('p',{},d.mediaLead),h('p',{},d.mediaNote),h('h3',{},'3．掲載する情報・写真等'),h('p',{},d.itemsLead),h('p',{},d.itemsNote),h('h3',{},'4．個人情報・プライバシーへの配慮'),h('ul',{},d.privacy.map(t=>h('li',{},t))),h('h3',{},'5．任意性・施術への影響'),h('ul',{},d.free.map(t=>h('li',{},t))),h('h3',{},'6．同意の撤回・掲載停止について'),h('p',{},d.revoke),h('h3',{},'7．同意内容の確認'),h('p',{},d.confirm))),
@@ -1236,14 +1253,80 @@ function snsForm(c,x){customer=true;x.name=c.info.name;const d=x.doc,acks=[...d.
  show(custBar('SNS掲載の同意書',c),main)}
 function staffList(){const id='staffs';return h('datalist',{id},[...lines(S.staff),...lines(S.doctors)].map(x=>h('option',{value:x})))}
 function consentForm(c,x,next){customer=true;x.name=c.info.name;
+ const ann=annHas(x)||innerWidth>=700;if(ann&&!x.lay)x.lay=annLay(x);
  const main=h('main',{},h('div',{class:'card big'},h('h2',{},`${nameOf(c)} 様　／　部位：${areaNames(x.areas)}`),x.info?.length?h('p',{},'はじめに、下の説明をお読みください。わからないことは、スタッフに聞いてください。'):h('p',{},'説明を受けた内容を読み、1つずつチェックを入れてください。わからないことは、チェックを入れる前にスタッフに聞いてください。'),
-  x.info?.length&&[h('div',{class:'doc'},infoDoc(x.info)),h('h2',{style:'margin-top:18px'},'同意書'),h('p',{},'上の説明を読み、1つずつチェックを入れてください。')],
-  h('div',{},x.items.map((t,i)=>h('label',{class:'chk','data-k':'c'+i},h('input',{type:'checkbox',checked:x.ok.includes(i),onchange:()=>{toggle(x.ok,i);touch(c)}}),h('span',{},t))))),
+  ann?annBox(c,x):[x.info?.length&&[h('div',{class:'doc'},infoDoc(x.info)),h('h2',{style:'margin-top:18px'},'同意書'),h('p',{},'上の説明を読み、1つずつチェックを入れてください。')],
+  h('div',{},x.items.map((t,i)=>h('label',{class:'chk','data-k':'c'+i},h('input',{type:'checkbox',checked:x.ok.includes(i),onchange:()=>{toggle(x.ok,i);touch(c)}}),h('span',{},t))))]),
   h('div',{class:'card'},signPad(c,x,'sig',`上の内容を理解し、施術を受けることに同意します（${jd(today())}）`),
   x.minor&&[h('p',{class:'warnbox'},'18歳未満の方は、保護者の同意が必要です。'),guard(c,x),signPad(c,x,'gsig','保護者のご署名')]),
   h('button',{class:'main',onclick:()=>{const e=x.items.map((_,i)=>i).filter(i=>!x.ok.includes(i)).map(i=>'c'+i);if(!x.sig.length)e.push('sig');if(x.minor){['gnameN','gnameR'].forEach(k=>{if(!x[k]?.trim())e.push(k)});if(!x.gsig.length)e.push('gsig')}
-   if(!check(main,e))return;x.date=today();x.done=true;if(next){touch(c);startSns(c)}else finish(c)}},next?'同意して、SNS掲載の確認へ進む':'同意して終える'));
+   if(!check(main,e))return;if(!x.marks?.length){delete x.lay;delete x.marks}x.date=today();x.done=true;if(next){touch(c);startSns(c)}else finish(c)}},next?'同意して、SNS掲載の確認へ進む':'同意して終える'));
  show(custBar('施術同意書',c),main)}
+/* ===== 同意書への書き込み（Apple Pencil でマーカー・丸で囲む）。カルテに残す =====
+   書き込みは「画面のこの位置」に書くものなので、端末ごとに文の折り返しが変わると、線がずれる。
+   そこで、文の並び（どこで行が変わるか・各行の位置と幅）を、書き込んだ端末で1回だけ決めて x.lay に保存し、
+   どの端末・PDFでも、その並びのまま出す（幅720の決まった紙に置いて、画面に合わせて縮める）。線は x.marks に、同じ紙の上の位置で入れる。
+   x.lay={w,h,ops:[[種類,x,行の中心y,字の大きさ,太字,幅,文]],boxes:[[項目番号,y,高さ]]}　x.marks=[{t:'m'マーカー|'p'ペン,p:[x,y,…]}] */
+const AW=720,ANN_NOHEAD='、。，．）」』】！？・ー〜…ゃゅょっャュョッ々',ANN_NOTAIL='（「『【',PENTOUCH=typeof Touch!=='undefined'&&'touchType' in Touch.prototype;
+const wrapJa=(cv,t,w)=>{const out=[];let cur='';for(const c of [...String(t)]){if(cur&&cv.measureText(cur+c).width>w&&!ANN_NOHEAD.includes(c)){let cut=cur,carry='';while(cut.length>1&&ANN_NOTAIL.includes(cut.at(-1))){carry=cut.at(-1)+carry;cut=cut.slice(0,-1)}out.push(cut);cur=carry+c}else cur+=c}if(cur)out.push(cur);return out};
+function annLay(x){const ff=getComputedStyle(document.body).fontFamily,cv=document.createElement('canvas').getContext('2d'),ops=[],boxes=[];let y=0;
+ const put=(k,t,fs,b,ind,lh,mark)=>{cv.font=`${b?700:400} ${fs}px ${ff}`;wrapJa(cv,t,AW-ind).forEach((l,j)=>{if(j===0&&mark)ops.push(['m',ind-22,y+lh/2,fs,0,0,mark]);ops.push([k,ind,y+lh/2,fs,b?1:0,Math.round(cv.measureText(l).width*10)/10,l]);y+=lh})};
+ if(x.info?.length){for(const t of x.info){if(t[0]==='◆'){y+=y?22:0;put('a',t.slice(1).trim(),22,1,0,36);ops.push(['l',0,y+3,0,0,AW,'']);y+=14}else if(t[0]==='■'){y+=y?16:0;put('h',t.slice(1).trim(),19,1,0,32);y+=2}else{put('t',t,18,0,26,31,'・');y+=7}}
+  y+=24;put('h',`同意書`,23,1,0,38);y+=4;put('t','上の説明を読み、1つずつチェックを入れてください。',18,0,0,31);y+=10}
+ x.items.forEach((t,i)=>{const y0=y;y+=9;put('t',t,18,0,44,31);y+=9;boxes.push([i,y0,y-y0]);y+=8});
+ return{w:AW,h:Math.ceil(y+6),ops,boxes}}
+const annHas=x=>!!(x.lay&&x.marks?.length);
+const svgEl=(tag,at={},txt)=>{const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(at))if(v!=null&&v!==false)e.setAttribute(k,v);if(txt!=null)e.textContent=txt;return e};
+const annPts=p=>(p.length===2?[...p,p[0]+.1,p[1]]:p).join(' ');
+/* 同意書を、保存した並びのまま出す。c があるときは書き込める（ペンで書く・指は画面を動かす）。ro は見るだけ */
+function annSvg(c,x,ro,tool){const L=x.lay,svg=svgEl('svg',{viewBox:`0 0 ${L.w} ${L.h}`,class:'ann'+(ro?' ro':''),role:'img','aria-label':'同意書'}),gM=svgEl('g',{}),gT=svgEl('g',{fill:'#22303a'}),gB=svgEl('g',{}),gP=svgEl('g',{});
+ for(const[k,xx,yc,fs,b,w,t]of L.ops){if(k==='l'){gT.append(svgEl('rect',{x:xx,y:yc,width:w,height:2,fill:'#d0dee5'}));continue}
+  gT.append(svgEl('text',{x:xx,y:yc,'font-size':fs,'font-weight':b?700:400,'dominant-baseline':'central',textLength:w>0?w:null,lengthAdjust:w>0?'spacingAndGlyphs':null,fill:k==='h'||k==='a'?'#22475a':null},t))}
+ const drawBox=()=>{gB.replaceChildren(...L.boxes.map(([i,y0,hh])=>{const on=x.ok?.includes(i),g=svgEl('g',{'data-k':'c'+i,'data-i':i,role:ro?null:'checkbox','aria-checked':ro?null:String(!!on)});
+   g.append(svgEl('rect',{class:'row',x:-6,y:y0,width:L.w+12,height:hh,rx:8,fill:'transparent'}));
+   if(ro)g.append(svgEl('text',{x:4,y:y0+9+15.5,'font-size':18,'dominant-baseline':'central',fill:'#22303a'},`${i+1}.`));
+   else{g.append(svgEl('rect',{x:3,y:y0+12,width:25,height:25,rx:5,fill:on?'#2f6f8c':'#fff',stroke:on?'#2f6f8c':'#7d8f99','stroke-width':2}));if(on)g.append(svgEl('path',{d:`M9 ${y0+25} l5 6 l10 -12`,fill:'none',stroke:'#fff','stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'}))}return g}))};
+ const line=m=>svgEl('polyline',m.t==='m'?{points:annPts(m.p),fill:'none',stroke:'#ffd400','stroke-opacity':.5,'stroke-width':20,'stroke-linecap':'round','stroke-linejoin':'round'}:{points:annPts(m.p),fill:'none',stroke:'#e0271c','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});
+ svg.redraw=()=>{const ms=x.marks||[];gM.replaceChildren(...ms.filter(m=>m.t==='m').map(line));gP.replaceChildren(...ms.filter(m=>m.t!=='m').map(line));drawBox()};
+ svg.append(gM,gT,gB,gP);svg.redraw();if(ro||!c)return svg;
+ const pos=(cx,cy)=>{const r=svg.getBoundingClientRect();return[Math.round((cx-r.left)/r.width*L.w*10)/10,Math.round((cy-r.top)/r.height*L.h*10)/10]};
+ const toggleAt=(cx,cy)=>{const g=document.elementFromPoint(cx,cy)?.closest?.('[data-i]');if(!g||!svg.contains(g))return;toggle(x.ok,+g.dataset.i);touch(c);g.classList.remove('err');drawBox()};
+ let cur=null,el=null,far=0,sx=0,sy=0,drew=false;
+ const start=(cx,cy)=>{const p=pos(cx,cy);cur={t:tool(),p};el=line(cur);(cur.t==='m'?gM:gP).append(el);far=0;sx=cx;sy=cy;drew=false};
+ const move=(cx,cy)=>{if(!cur)return;const p=pos(cx,cy),n=cur.p.length;if(Math.hypot(p[0]-cur.p[n-2],p[1]-cur.p[n-1])<1.2)return;cur.p.push(...p);far=Math.max(far,Math.hypot(cx-sx,cy-sy));el.setAttribute('points',annPts(cur.p))};
+ const end=(cx,cy,tap)=>{if(!cur)return;const m=cur;cur=null;if(far<6){el.remove();if(tap)toggleAt(cx,cy);return}x.marks=[...(x.marks||[]),m];drew=true;touch(c);svg.dispatchEvent(new Event('annchange'))};
+ /* iPhone・iPad：ペンのときだけ書く（指は、いつも通り画面を動かす） */
+ if(PENTOUCH){let id=null;const pen=e=>[...e.changedTouches].find(t=>id===null?t.touchType==='stylus':t.identifier===id);
+  svg.addEventListener('touchstart',e=>{if(id!==null)return;const t=pen(e);if(!t)return;e.preventDefault();id=t.identifier;start(t.clientX,t.clientY)},{passive:false});
+  svg.addEventListener('touchmove',e=>{if(id===null)return;const t=pen(e);if(!t)return;e.preventDefault();move(t.clientX,t.clientY)},{passive:false});
+  const fin=e=>{if(id===null)return;const t=pen(e);if(!t)return;e.preventDefault();id=null;end(t.clientX,t.clientY,true)};svg.addEventListener('touchend',fin,{passive:false});svg.addEventListener('touchcancel',fin,{passive:false})}
+ /* パソコン：マウスで書ける。ペンは、上の仕組みがない端末のときだけ */
+ let pid=null;svg.addEventListener('pointerdown',e=>{if(pid!==null||e.button>0||!(e.pointerType==='mouse'||(e.pointerType==='pen'&&!PENTOUCH)))return;pid=e.pointerId;try{svg.setPointerCapture(pid)}catch(z){}start(e.clientX,e.clientY)});
+ svg.addEventListener('pointermove',e=>{if(e.pointerId===pid)move(e.clientX,e.clientY)});
+ const up=e=>{if(e.pointerId!==pid)return;pid=null;end(e.clientX,e.clientY,false)};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+ svg.addEventListener('click',e=>{if(drew){drew=false;return}toggleAt(e.clientX,e.clientY)});
+ return svg}
+/* 書き込む道具（マーカー・ペン・戻す・全部消す）と、同意書 */
+function annBox(c,x){let tool='m';const svg=annSvg(c,x,false,()=>tool),sel=h('div',{class:'chips'}),undo=h('button',{type:'button',onclick:()=>{x.marks=(x.marks||[]).slice(0,-1);touch(c);svg.redraw();sync()}},'1つ戻す'),
+  clear=h('button',{type:'button',onclick:async()=>{if(!await dlg('書き込みを全部消す',h('p',{},'マーカーとペンの書き込みを、全部消します。チェックは消えません。'),'全部消す','やめる',true))return;x.marks=[];touch(c);svg.redraw();sync()}},'全部消す');
+ const mk=(k,t)=>{const b=h('button',{type:'button',onclick:()=>{tool=k;[...sel.children].forEach(z=>z.setAttribute('aria-pressed',String(z===b)))}},t);b.setAttribute('aria-pressed',String(k===tool));return b};sel.append(mk('m','マーカー'),mk('p','赤ペン'));
+ const sync=()=>{const n=!(x.marks||[]).length;undo.disabled=n;clear.disabled=n};svg.addEventListener('annchange',sync);sync();
+ return h('div',{class:'annwrap'},h('div',{class:'anntool'},sel,undo,clear,h('span',{class:'sub'},PENTOUCH?'Apple Pencilで書き込めます（指は、画面を動かします）':'マウスで書き込めます')),svg)}
+/* 書き込みのある同意書を、A4のページにする。行の途中では切らない */
+function annPages(x,head){const L=x.lay,W=A4W,H=A4H,M=96,CW=W-M*2,sc=CW/L.w,ff=getComputedStyle(document.body).fontFamily,BOT=H-110;
+ const hd=document.createElement('canvas').getContext('2d');let top0=M;const hl=[];for(const[t,fs,b]of head){hl.push([t,fs,b,top0]);top0+=Math.round(fs*1.7)}top0+=24;
+ /* ページの切れ目：各行・各項目の「かたまり」の上で切る */
+ const segs=[...L.ops.filter(o=>o[0]!=='l'&&o[0]!=='m').map(o=>[o[2]-o[3]*.85,o[2]+o[3]*.85]),...L.boxes.map(b=>[b[1],b[1]+b[2]])].sort((a,b)=>a[0]-b[0]);
+ const cuts=[0];let cap=(BOT-top0)/sc;for(const[a,b]of segs){if(b-cuts.at(-1)>cap&&a-3>cuts.at(-1)){cuts.push(a-3);cap=(BOT-M)/sc}}cuts.push(L.h);
+ const out=[];for(let n=0;n<cuts.length-1;n++){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.textBaseline='middle';
+  const y0=n?M:top0,a=cuts[n],b=cuts[n+1];if(!n)for(const[t,fs,bb,yy]of hl){g.fillStyle=bb?'#22303a':'#22303a';g.font=`${bb?700:400} ${fs}px ${ff}`;g.textAlign='center';g.fillText(t,W/2,yy+fs*.85)}
+  g.save();g.beginPath();g.rect(0,y0-2,W,(b-a)*sc+4);g.clip();g.translate(M,y0-a*sc);g.scale(sc,sc);g.lineCap='round';g.lineJoin='round';
+  const st=m=>{const p=m.p;g.beginPath();g.moveTo(p[0],p[1]);if(p.length===2)g.lineTo(p[0]+.1,p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()};
+  g.strokeStyle='rgba(255,212,0,.5)';g.lineWidth=20;(x.marks||[]).filter(m=>m.t==='m').forEach(st);
+  g.textAlign='left';for(const[k,xx,yc,fs,bb,w,t]of L.ops){if(yc<a-40||yc>b+40)continue;if(k==='l'){g.fillStyle='#d0dee5';g.fillRect(xx,yc,w,2);continue}g.fillStyle=k==='h'||k==='a'?'#22475a':'#22303a';g.font=`${bb?700:400} ${fs}px ${ff}`;const mw=g.measureText(t).width;g.save();g.translate(xx,yc);if(w>0&&mw>0)g.scale(w/mw,1);g.fillText(t,0,0);g.restore()}
+  g.fillStyle='#22303a';g.font=`400 18px ${ff}`;for(const[i,yy]of L.boxes)g.fillText(`${i+1}.`,4,yy+9+15.5);
+  g.strokeStyle='#e0271c';g.lineWidth=3;(x.marks||[]).filter(m=>m.t!=='m').forEach(st);g.restore();out.push(c)}
+ return out}
 /* ===== 施術記録 ===== */
 /* お客様を選んで最初に開くページ。過去をぱっと見るためのもので、書くのは「施術記録」 */
 function tabTop(c){const l=visitsOf(c),pics=[];
