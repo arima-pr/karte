@@ -595,7 +595,7 @@ async function seedDemo(raw){const k=await imp(raw),d=today(),now=Date.now(),sg=
   consents:[{id:uid(),kind:'med',date:d,areas:['brow'],info:lines(DEF.explain.brow),items,ok:items.map((_,i)=>i),sig:sg,minor:false,done:true,name:'見本 花子',sns:'いいえ'}],
   visits:[{id:uid(),created:now,date:d,areas:['brow'],count:'1回目',order:'診察のうえ施術可。',cond:'良好',tech:{brow:[TECH.brow[0]]},
    draw:{brow:[{c:'#5a3a2c',w:3,p:[70,108,110,88,160,78,210,82,245,100]},{c:'#5a3a2c',w:3,p:[530,108,490,88,440,78,390,82,355,100]},{c:'#c2304a',w:1.5,p:[245,100,262,112]},{c:'#c2304a',w:1.5,p:[355,100,338,112]}]},
-   pig:[{area:'眉',name:'見本ブラウン',mix:'ブラウン3：グレー1',lot:'L-0001'}],needle:'1RL',nlot:'N-0001',machine:'マシン',anes:'表面麻酔クリーム',anesT:'13:00〜13:20',start:'13:30',end:'15:00',react:'赤みが少しあり。出血なし。',note:'眉尻を少し長めに。次回は色の定着を確認。',photos:[]}]};
+   pig:[{area:'眉',name:'見本ブラウン',mix:'ブラウン3：グレー1'}],needle:'1RL',anes:'表面麻酔クリーム',react:'赤みが少しあり。出血なし。',note:'眉尻を少し長めに。次回は色の定着を確認。',photos:[]}]};
  const b={id:uid(),kind:'cos',created:now,updated:now-1000,memo:'',books:[{id:uid(),date:ymd(new Date(now+3*864e5)),time:'10:00',areas:['brow'],memo:'',kind:'cos'}],info:{name:'見本 幸子',sex:'女性',kana:'ミホン サチコ'},monshins:[],consents:[],visits:[]};
  const m3={id:uid(),kind:'cos',areas:['brow'],reasons:[REASONS_COS[1]],ans:{},sig:sg,done:true},pd=new Date(now-45*864e5),d3=`${pd.getFullYear()}-${p2(pd.getMonth()+1)}-${p2(pd.getDate())}`;m3.date=d3;m3.qs=questions(m3);m3.qs.forEach(q=>m3.ans[q[0]]={v:'いいえ'});
  const e={id:uid(),kind:'cos',created:now,updated:now-2000,memo:'',info:{name:'見本 美咲',sex:'女性',kana:'ミホン ミサキ',by:1992,bm:6,bd:10,tel:'000-0000-0002'},monshins:[m3],consents:[],visits:[{id:uid(),created:now-45*864e5,date:d3,areas:['brow'],count:'1回目',tech:{brow:[TECH.brow[1]]},draw:{},pig:[{}],next:d,nextTime:'14:00',photos:[]}]};
@@ -1010,8 +1010,8 @@ const relJoin=(n,r,t='')=>[n+(r?`（${r}）`:''),t].filter(Boolean).join('　');
 const two=(a,b)=>[a,b].filter(Boolean).join('　'),cut2=t=>{const v=t.trim().split(/[\s\u3000]+/);return[v[0],v.slice(1).join(' ')]};
 /* 色素：区切りのない前の記録は、メーカーか色名か分からないので色名に入れる */
 const pigName=(c,p)=>partEls(c,p,'name',[['N','メーカー'],['R','色名']],two,t=>{const v=cut2(t);return v[1]?v:['',v[0]]});
-const anesParts=(c,v)=>[parts(c,v,'anes','麻酔',[['N','種類'],['R','量']],two,cut2),
- parts(c,v,'anesT','麻酔の時間',[['N','始め',{type:'time'}],['R','終わり',{type:'time'}]],(a,b)=>a||b?`${hm(a)}〜${hm(b)}`:'',t=>t.normalize('NFKC').split(/[〜~\-]/).slice(0,2).map(x=>/^\s*(\d{1,2}):(\d\d)\s*$/.test(x)?x.trim().padStart(5,'0'):''))];
+/* 色素と針のロット番号・機械/手彫りの別・麻酔の時間・開始/終了時刻は、使わないので入力欄から外した（12/26）。前に入れた分は、見る画面と印刷には出る */
+const anesParts=(c,v)=>parts(c,v,'anes','麻酔',[['N','種類'],['R','量']],two,cut2);
 const guard=(c,x)=>parts(c,x,'gname','保護者の方',[['N','お名前',{ph:'例：宮崎 太郎'}],['R','続柄',{list:['父','母','祖父母','その他']}]],relJoin,split3,true);
 /* req＝お客様が記入する画面。スタッフの画面は、分かる所だけで終われるので「必須」を出さない */
 function infoFields(c,i=c.info,req){const must=()=>req&&h('span',{class:'req'},'必須'),Y=new Date().getFullYear(),n=(a,b)=>Array.from({length:b-a+1},(_,x)=>a+x);
@@ -1228,15 +1228,15 @@ function feePick(c,v){v.fees=v.fees||[];const box=h('div',{style:'display:grid;g
 function visitForm(c,v){const fp=feePick(c,v);const per=h('div',{style:'display:grid;gap:16px'}),st=h('div',{class:'row'});
  const status=()=>{const m=lastM(c);st.replaceChildren(m?h('span',{class:'tag '+(m.date===v.date?'o':'w')},`問診 ${jd(m.date)}`):h('span',{class:'tag w'},'問診がまだです'),...v.areas.map(a=>{const x=c.consents.filter(x=>x.done&&x.areas.includes(a)).at(-1);return h('span',{class:'tag '+(x?'o':'w')},x?`${NAMES[a]}の同意書 ${jd(x.date)}`:`${NAMES[a]}の同意書がまだです`)}))};
  const drawPer=()=>{status();per.replaceChildren(...v.areas.map(a=>{const t=v.tech[a]||(v.tech[a]=[]);return h('div',{class:'card'},h('h2',{},NAMES[a]),h('div',{class:'f'},h('span',{},'技法'),chips(TECH[a].map(x=>[x,x]),x=>t.includes(x),x=>{toggle(t,x);touch(c)},true)),h('div',{class:'f'},h('span',{},'デザイン図')),drawPad(c,v.draw,a))}))};drawPer();
- const pg=h('div',{style:'display:grid;gap:10px'}),drawP=()=>pg.replaceChildren(...v.pig.map((p,i)=>h('div',{class:'pig'},field(c,p,'area','部位'),pigName(c,p),field(c,p,'mix','配合'),field(c,p,'lot','ロット番号'),h('button',{type:'button',class:'danger',onclick:()=>{v.pig.splice(i,1);touch(c);drawP()}},'消す'))));drawP();
+ const pg=h('div',{style:'display:grid;gap:10px'}),drawP=()=>pg.replaceChildren(...v.pig.map((p,i)=>h('div',{class:'pig'},field(c,p,'area','部位'),pigName(c,p),field(c,p,'mix','配合'),h('button',{type:'button',class:'danger',onclick:()=>{v.pig.splice(i,1);touch(c);drawP()}},'消す'))));drawP();
  const ph=h('div',{class:'photos'});
  const drawPh=async()=>{const n=await photoFigs(v,p=>h('button',{type:'button',class:'plain',onclick:async()=>{if(await dlg('この写真を消しますか',h('p',{},'消した写真は戻せません。'),'消す','やめる',true)){await write(['photos'],t=>{t.objectStore('photos').delete(p.id);qk(t,'p.'+p.id)});v.photos=v.photos.filter(x=>x!==p);touch(c);drawPh()}}},'消す'));if(n)ph.replaceChildren(...n)};
  const addPh=kind=>h('label',{class:'file'},`＋ ${kind}の写真`,h('input',{type:'file',accept:'image/*',multiple:true,class:'sr',onchange:async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{const buf=await shrink(f),id=uid(),o=await encB(key,buf);await write(['photos'],t=>{t.objectStore('photos').put({id,...o});qk(t,'p.'+id)});v.photos.push({id,kind});touch(c)}catch(x){toast('写真を保存できませんでした。',true)}}drawPh()}}));
  show(bar(who(c,'施術記録を書く'),()=>visitView(c,v)),h('main',{},memoPanel(c,v,()=>visitForm(c,v)),st,
  h('div',{class:'card'},h('div',{class:'g2'},field(c,v,'date','施術日','date'),field(c,v,'count','何回目','text',{ph:'例：1回目'})),placePick(c,v),!ONE&&h('div',{class:'f'},h('span',{},'部位'),areaChips(v,()=>{touch(c);drawPer();fp.draw()})),
   field(c,v,'order','医師の診察結果・指示の内容','area'),field(c,v,'cond','当日の体調・肌の状態')),
- per,h('div',{class:'card'},h('h2',{},'使ったもの'),pg,h('div',{},h('button',{type:'button',onclick:()=>{v.pig.push({});touch(c);drawP()}},'＋ 色素を足す')),h('div',{class:'g2'},field(c,v,'needle','針の種類'),field(c,v,'nlot','針のロット番号'),field(c,v,'machine','機械・手彫りの別')),h('div',{class:'g2 an'},anesParts(c,v))),
- h('div',{class:'card'},h('h2',{},'経過'),h('div',{class:'g2'},field(c,v,'start','開始時刻','time'),field(c,v,'end','終了時刻','time')),field(c,v,'react','出血・腫れ・痛みなどの様子','area'),field(c,v,'note','施術メモ（次回に引き継ぐこと）','area'),h('div',{class:'g2'},field(c,v,'next','次回予定日','date'),field(c,v,'nextTime','次回の時間','time')),placePick(c,v,'nextPlace','次回のクリニック')),
+ per,h('div',{class:'card'},h('h2',{},'使ったもの'),pg,h('div',{},h('button',{type:'button',onclick:()=>{v.pig.push({});touch(c);drawP()}},'＋ 色素を足す')),field(c,v,'needle','針の種類'),anesParts(c,v)),
+ h('div',{class:'card'},h('h2',{},'経過'),field(c,v,'react','出血・腫れ・痛みなどの様子','area'),field(c,v,'note','施術メモ（次回に引き継ぐこと）','area'),h('div',{class:'g2'},field(c,v,'next','次回予定日','date'),field(c,v,'nextTime','次回の時間','time')),placePick(c,v,'nextPlace','次回のクリニック')),
  fp.el,
  h('div',{class:'card'},h('h2',{},'写真'),h('div',{class:'row'},addPh('施術前'),addPh('施術後')),ph),
  h('div',{class:'row'},h('button',{class:'main',onclick:()=>visitView(c,v)},'記録を終える'),h('button',{class:'danger',onclick:async()=>{if(await dlg('この施術記録を消しますか',h('p',{},`${jd(v.date)} の記録と写真が消え、元に戻せません。`),'完全に消す','やめる',true)){const ids=v.photos.map(p=>p.id);c.visits=c.visits.filter(x=>x!==v);touch(c);try{await flush();await write(['photos'],t=>ids.forEach(i=>{t.objectStore('photos').delete(i);qk(t,'p.'+i)}));pushSoon()}catch(e){}clientView(c,'visit')}}},'この記録を消す'))));drawPh()}
