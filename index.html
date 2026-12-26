@@ -151,6 +151,9 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .doc h3{margin:14px 0 6px}.doc h3:first-child{margin-top:0}
 .doc ol,.doc ul{margin:0;padding-left:1.5em;display:grid;gap:8px}
 .big{font-size:17px}
+.plabel{font-weight:700;text-align:center;margin:14px 0 0}.pdots{display:flex;justify-content:center;gap:16px;margin:12px 0 4px}.pdots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--main);box-sizing:border-box}.pdots i.on{background:var(--main)}
+.ppad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;max-width:300px;margin:8px auto 14px;justify-self:center}.ppad button{width:100%}.ppad button{font-size:26px;font-weight:700;padding:0;height:64px;border-radius:14px;touch-action:manipulation}
+.errmsg.pe{text-align:center;min-height:1.5em;margin:0}
 .rc{font-size:22px;font-weight:700;letter-spacing:.03em;text-align:center;margin:4px 0;user-select:text;-webkit-user-select:text}
 dialog{border:0;border-radius:14px;padding:22px;width:min(480px,calc(100vw - 32px));color:var(--ink)}
 dialog::backdrop{background:#22303a99}
@@ -692,22 +695,51 @@ function joinView(){const cd=h('input',{type:'text',autocomplete:'off',autocapit
 setInterval(()=>{if(!SY)return;if(pending()&&!pushing)push();if(onList&&key&&!document.hidden)pull().then(ch=>{if(ch&&onList)home()})},30000);
 addEventListener('online',()=>{if(SY){if(syncErr==='net')syncErr='';push()}});
 /* ===== 画面の切りかえとロック ===== */
-let urls=[],lastAct=Date.now(),customer=false,returnTo=null;
+let urls=[],lastAct=Date.now(),customer=false,returnTo=null,soft=false,pinBad=0,passAt=0;
 function show(...n){onList=false;urls.forEach(URL.revokeObjectURL);urls=[];$('#toast').hidden=true;app.replaceChildren(...(DEMO?[h('div',{class:'demo'},'お試し版です。入力した内容は保存されません。本物のお客様の情報は入れないでください。')]:[]),...n);scrollTo(0,0)}
 /* 記入し直したら赤い枠を消す */
 ['input','click','pointerup'].forEach(e=>app.addEventListener(e,x=>{if(x.target.closest('input,textarea,select,button,svg'))x.target.closest('.err')?.classList.remove('err')}));
 const bar=(title,back,...r)=>h('header',{class:'top'},h('div',{},back&&h('button',{class:'plain',onclick:back},'← 戻る'),h('h1',{},title),h('span',{class:'saved','aria-live':'polite'}),r));
-async function lock(msg){try{await flush()}catch(e){return}
+async function lock(msg,full){try{await flush()}catch(e){return}
  pushSoon(0);if(DEMO){const id=returnTo;returnTo=null;customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));
   return show(h('div',{class:'lock'},h('div',{class:'card'},h('h1',{},'お試し版'),msg&&h('p',{class:'big'},msg),h('p',{},'本番では、ここで画面がロックされ、パスコードを入れるまで開けません。'),h('button',{class:'main',onclick:()=>{const c=id&&clients.get(id);c?clientView(c):listView()}},'スタッフの画面に戻る'))))}
- key=null;clients=new Map();S=null;customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));$('#print').replaceChildren();lockView(msg)}
+ customer=false;document.querySelectorAll('dialog').forEach(d=>d.close(''));$('#print').replaceChildren();
+ /* 4けたの暗証番号を決めてあるときは、カルテを開いたまま画面だけ閉じる。最後にパスコードを入れてから12時間たったら、パスコードに戻す */
+ if(!full&&key&&S?.pin&&Date.now()-passAt<12*36e5){soft=true;return pinView(msg)}
+ soft=false;key=null;clients=new Map();S=null;lockView(msg)}
+/* ===== 4けたの暗証番号（お客様から端末を返してもらったとき用） ===== */
+const PINMAX=5,pinHash=async(salt,pin)=>b64(await crypto.subtle.digest('SHA-256',te.encode(salt+'|'+pin)));
+function pinView(msg){let v='',busy=false;const dots=h('div',{class:'pdots','aria-hidden':'true'},[0,1,2,3].map(()=>h('i'))),er=h('p',{class:'errmsg pe',role:'alert'}),live=h('p',{class:'sr','aria-live':'polite'});
+ const draw=()=>{[...dots.children].forEach((d,i)=>d.classList.toggle('on',i<v.length));live.textContent=v.length+'けた入力'};
+ const full=m=>lock(m,true);
+ const add=async d=>{if(busy||!soft||v.length>=4)return;er.textContent='';v+=d;draw();if(v.length<4)return;busy=true;
+  if(Date.now()-passAt>=12*36e5)return full('時間がたったため、パスコードが必要です。');
+  if(await pinHash(S.pin.s,v)===S.pin.h){soft=false;pinBad=0;pinKey=null;lastAct=Date.now();const c=returnTo&&clients.get(returnTo);returnTo=null;return c?clientView(c):listView()}
+  if(++pinBad>=PINMAX)return full(`暗証番号を${PINMAX}回間違えたため、パスコードが必要です。`);
+  setTimeout(()=>{v='';draw();er.textContent=`暗証番号が違います（あと${PINMAX-pinBad}回）`;busy=false},250)};
+ const del=()=>{if(busy)return;v=v.slice(0,-1);draw()};
+ pinKey=e=>{if(/^\d$/.test(e.key))add(e.key);else if(e.key==='Backspace')del()};
+ show(h('div',{class:'lock'},h('div',{class:'card'},h('h1',{},'アートメイク宮崎 Brow'),h('p',{class:'sub'},'カルテ'),msg&&h('p',{class:'big'},msg),h('p',{class:'plabel'},'暗証番号（4けた）'),dots,live,er,
+  h('div',{class:'ppad'},[1,2,3,4,5,6,7,8,9].map(n=>h('button',{type:'button',onclick:()=>add(String(n))},n)),h('span'),h('button',{type:'button',onclick:()=>add('0')},'0'),h('button',{type:'button','aria-label':'1文字消す',onclick:del},'⌫')),
+  h('button',{type:'button',class:'plain',onclick:()=>full()},'パスコードで開く'))))}
+let pinKey=null;addEventListener('keydown',e=>{if(soft&&pinKey)pinKey(e)});
+/* 設定：暗証番号を決める・変える・やめる */
+function pinCard(){const st=h('p',{}),off=h('button',{onclick:async()=>{if(!await dlg('暗証番号をやめますか',h('p',{},'やめると、毎回パスコードを入れる形に戻ります。'),'やめる','戻る'))return;delete S.pin;mark('settings');draw();toast('暗証番号をやめました')}},'暗証番号をやめる');
+ const num=l=>{const i=h('input',{type:'password',inputmode:'numeric',maxlength:4,autocomplete:'off'});return{i,el:h('label',{class:'f'},h('span',{},l),i)}};
+ const bt=h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=num('暗証番号（数字4けた）'),c=num('暗証番号をもう一度');
+  if(!await dlg(bt.textContent,h('div',{class:'f'},a.el,b.el,c.el),'決める'))return;const p=digits(b.i.value);
+  if(p.length!==4||b.i.value.normalize('NFKC').trim()!==p)return toast('暗証番号は、数字4けたにしてください。変えていません。',true);if(p!==digits(c.i.value))return toast('2つの暗証番号が違います。変えていません。',true);
+  try{await rawKey(a.i.value,await get('meta','key'))}catch(e){return toast('今のパスコードが違います。変えていません。',true)}
+  const sl=b64(crypto.getRandomValues(new Uint8Array(8)));S.pin={s:sl,h:await pinHash(sl,p)};pinBad=0;mark('settings');draw();toast('暗証番号を決めました')}});
+ const draw=()=>{st.textContent=S.pin?'決めてあります。':'まだ決めていません。';bt.textContent=S.pin?'暗証番号を変える':'暗証番号を決める';off.hidden=!S.pin};draw();
+ return h('div',{class:'f'},h('h3',{},'4けたの暗証番号'),h('p',{class:'sub'},`お客様から端末を返してもらったときや、しばらく触らずにロックされたときに、パスコードのかわりに4けたで開けます。${PINMAX}回間違えたときと、カルテを閉じて開き直したときは、パスコードが必要です。`),st,h('div',{class:'row'},bt,off))}
 ['pointerdown','keydown','scroll'].forEach(e=>addEventListener(e,()=>lastAct=Date.now(),{passive:true}));
-const idle=()=>{if(!DEMO&&key&&S&&Date.now()-lastAct>S.lockMin*60000)lock('しばらく操作がなかったため、画面をロックしました。')};
+const idle=()=>{if(!DEMO&&key&&S&&!soft&&Date.now()-lastAct>S.lockMin*60000)lock('しばらく操作がなかったため、画面をロックしました。')};
 setInterval(idle,15000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});else idle()});
 addEventListener('pagehide',()=>flush().catch(()=>{}));
 
-async function enter(raw){key=await imp(raw);clients=new Map();S=null;RK=!!(await get('meta','key'))?.rk;
+async function enter(raw){key=await imp(raw);clients=new Map();S=null;soft=false;pinBad=0;passAt=Date.now();RK=!!(await get('meta','key'))?.rk;
  for(const r of await all('records')){const o=await decO(key,r);if(r.id==='settings')S=o;else clients.set(r.id,o)}
  /* 文章の版が古い端末は、新しい形にそろえる */
  const[ns,old]=fixS(S);S=ns;if(DEMO&&!S.places)S.places='見本クリニック A\n見本クリニック B';if(old)mark('settings');
@@ -771,7 +803,7 @@ function listView(){home=listView;dropBlank();const box=h('div',{style:'display:
    ...(lost.length?[h('h2',{style:'margin-top:12px'},`お名前のないカルテ（${lost.length}件）`),h('p',{class:'sub'},'いらないものは、開いて、いちばん下の「このお客様のカルテを消す」で消せます。'),...lost.map(c=>card(c))]:[]),
    ...(did.length>10||yet.length>10||ok.length>did.length+yet.length?[h('p',{class:'sub',style:'text-align:center;margin:8px 0'},`ほかのお客様は、上でお名前をさがすか、カレンダーで見てください（全部で${clients.size}人）`)]:[]));
   if(!r.length)box.append(h('p',{class:'sub'},clients.size?'見つかりませんでした。':'まだ登録がありません。「予約・カレンダー」か「新しいお客様」から始めてください。'))};draw();
- show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),!DEMO&&h('button',{class:'plain',onclick:()=>lock()},'ロック')),
+ show(bar('お客様一覧',null,h('button',{class:'plain',onclick:settingsView},'設定'),!DEMO&&h('button',{class:'plain',onclick:()=>lock(null,true)},'ロック')),
  h('main',{},SY&&h('p',{class:'sub sync','aria-live':'polite'},syncText()),
   h('label',{class:'f find'},h('span',{},'お客様をさがす'),s),
   h('div',{class:'go2'},h('button',{class:'main',onclick:()=>{cal=null;calView()}},h('b',{},'予約・カレンダー'),h('small',{},'予約を入れる・日付で見る')),
@@ -1242,7 +1274,7 @@ function settingsView(){const lk=h('select',{onchange:e=>{S.lockMin=+e.target.va
  !DEMO&&h('div',{class:'card'},h('h2',{},'カルテの控え（バックアップ）'),h('p',{},SY?'カルテは置き場にも自動で入っています。間違えて消したときのために、ときどき控えをとっておくと安心です。':'カルテはこの端末の中だけにあります。故障や紛失に備えて、上の「この端末のカルテを預ける」を押すか、週に1回は控えをとってください。'),h('div',{class:'row'},h('button',{class:'main',onclick:backup},'控えをとる'),!SY&&importBtn()),SY&&h('p',{class:'sub'},'控えから戻すときは、先に「ほかの端末でも使う」のつながりを切ってください。')),
  !DEMO&&h('div',{class:'card'},h('h2',{},'ロック'),h('label',{class:'f'},h('span',{},'操作がないときにロックするまで'),lk),h('div',{},h('button',{onclick:async()=>{const a=pw('今のパスコード'),b=pw('新しいパスコード（6文字以上）','new-password'),c=pw('新しいパスコードをもう一度','new-password');if(!await dlg('パスコードを変える',h('div',{class:'f'},a.el,b.el,c.el),'変える'))return;
   if(b.i.value.length<6||b.i.value!==c.i.value)return toast('新しいパスコードが短いか、2つが違います。変えていません。',true);let o,raw;try{o=await freshMeta()}catch(e){return toast(NET,true)}try{raw=await rawKey(a.i.value,o)}catch(e){return toast('今のパスコードが違います。変えていません。',true)}
-  try{await putMeta({...await makeMeta(b.i.value,raw),...(o.rk?{rk:o.rk}:{})});toast(SY?'パスコードを変えました。ほかの端末も、新しいパスコードで開きます。':'パスコードを変えました')}catch(e){toast(metaErr(e),true)}}},'パスコードを変える')),rcCard()),h('div',{class:'card'},h('h2',{},'見積書の項目と金額'),h('p',{class:'sub'},'「■種類｜件名」の行の下に、「項目｜金額（税込）」を1行ずつ書きます。直しても、作ってある見積書は変わりません。'),(()=>{const f=field(S,S,'est','項目と金額','area');f.querySelector('textarea').style.minHeight='300px';return f})()),et,ct,at))}
+  try{await putMeta({...await makeMeta(b.i.value,raw),...(o.rk?{rk:o.rk}:{})});toast(SY?'パスコードを変えました。ほかの端末も、新しいパスコードで開きます。':'パスコードを変えました')}catch(e){toast(metaErr(e),true)}}},'パスコードを変える')),pinCard(),rcCard()),h('div',{class:'card'},h('h2',{},'見積書の項目と金額'),h('p',{class:'sub'},'「■種類｜件名」の行の下に、「項目｜金額（税込）」を1行ずつ書きます。直しても、作ってある見積書は変わりません。'),(()=>{const f=field(S,S,'est','項目と金額','area');f.querySelector('textarea').style.minHeight='300px';return f})()),et,ct,at))}
 /* ===== 開始 ===== */
 async function start(){
  if(!window.crypto?.subtle||!window.indexedDB)return show(h('div',{class:'lock'},h('div',{class:'card'},h('p',{},'この開き方ではカルテを安全に保存できません。https:// で始まるアドレスから開いてください。'))));
